@@ -1,6 +1,7 @@
 
 """Conversation and financial chat API routes."""
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -108,10 +109,11 @@ def send_message(
         )
 
     user_message = Message(
-        conversation_id=conversation.id,
-        role="user",
-        content=payload.content,
-    )
+    	conversation_id=conversation.id,
+    	role="user",
+    	content=payload.content,
+    	created_at=datetime.now(UTC),
+	)
 
     db.add(user_message)
     db.commit()
@@ -130,11 +132,12 @@ def send_message(
         ) from exc
 
     assistant_message = Message(
-        conversation_id=conversation.id,
-        role="assistant",
-        content=answer.content,
-        citations=answer.citations,
-    )
+    	conversation_id=conversation.id,
+    	role="assistant",
+    	content=answer.content,
+    	citations=answer.citations,
+    	created_at=datetime.now(UTC),
+	)
 
     db.add(assistant_message)
     db.commit()
