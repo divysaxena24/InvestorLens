@@ -33,72 +33,106 @@ class PDFExtractionPipeline:
         self.quality_checker = quality_checker or ExtractionQualityChecker()
         self.metadata_extractor = metadata_extractor or MetadataExtractor()
 
+    
     def extract_native(
         self,
         pdf_path: Path,
         pages: Sequence[int] | None = None,
         progress_callback: Callable[[int, int], None] | None = None,
     ) -> list[PageExtraction]:
-        """Extracts pages using native extraction (pymupdf4llm).
-
-        pages: list of 1-based page numbers to extract. If None, extracts all pages.
-        Never overwrites or modifies the original PDF.
-        """
+        """Extract pages natively in small batches, without implicit OCR."""
         if not pdf_path.exists():
             raise FileNotFoundError(f"PDF not found: {pdf_path}")
 
-        doc = pymupdf.open(pdf_path)
-        total_pdf_pages = len(doc)
-
-        # Convert 1-based requested pages to zero-based for pymupdf4llm
-        if pages is not None:
-            target_1based = [p for p in pages if 1 <= p <= total_pdf_pages]
-            target_0based = [p - 1 for p in target_1based]
-        else:
-            target_1based = list(range(1, total_pdf_pages + 1))
-            target_0based = list(range(total_pdf_pages))
-
-        logger.info(
-            f"Extracting {len(target_0based)} pages natively from {pdf_path.name}"
-        )
-
-        # pymupdf4llm page chunks
-        chunks = pymupdf4llm.to_markdown(
-            str(pdf_path),
-            pages=target_0based,
-            page_chunks=True,
-        )
-
         extracted_pages: list[PageExtraction] = []
 
-        for idx, (p_1based, chunk) in enumerate(zip(target_1based, chunks)):
-            text = chunk.get("text", "")
+        with pymupdf.open(pdf_path) as doc:
+            total_pdf_pages = len(doc)
 
-            # Extract metadata from actual page object
-            fitz_page = doc[p_1based - 1]
-            printed_page, section = self.metadata_extractor.extract_page_metadata(
-                fitz_page, p_1based
+            if pages is not None:
+                target_1based = [
+                    p for p in pages if 1 <= p <= total_pdf_pages
+                ]
+            else:
+                target_1based = list(range(1, total_pdf_pages + 1))
+
+            total_pages = len(target_1based)
+
+            if total_pages == 0:
+                return []
+
+            batch_size = 5
+
+            logger.info(
+                "Starting native extraction of %s pages from %s in batches of %s",
+                total_pages,
+                pdf_path.name,
+                batch_size,
             )
 
-            # Perform quality checks
-            quality_result = self.quality_checker.check_page(text)
+            for batch_start in range(0, total_pages, batch_size):
+                batch_pages = target_1based[
+                    batch_start : batch_start + batch_size
+                ]
+                batch_0based = [p - 1 for p in batch_pages]
 
-            page_ext = PageExtraction(
-                pdf_page=p_1based,
-                printed_page=printed_page,
-                section=section,
-                text=text,
-                extraction_method="native",
-                review_required=quality_result.review_required,
-                quality_flags=quality_result.quality_flags,
-            )
-            extracted_pages.append(page_ext)
+                logger.info(
+                    "Extracting PDF pages %s-%s (%s/%s)",
+                    batch_pages[0],
+                    batch_pages[-1],
+                    min(batch_start + batch_size, total_pages),
+                    total_pages,
+                )
 
-            if progress_callback:
-                progress_callback(idx + 1, len(target_1based))
+                chunks = pymupdf4llm.to_markdown(
+                    str(pdf_path),
+                    pages=batch_0based,
+                    page_chunks=True,
+                    use_ocr=False,
+                )
 
-        doc.close()
+                if len(chunks) != len(batch_pages):
+                    raise RuntimeError(
+                        f"Expected {len(batch_pages)} extracted pages, "
+                        f"received {len(chunks)} for PDF pages "
+                        f"{batch_pages[0]}-{batch_pages[-1]}"
+                    )
+
+                for p_1based, chunk in zip(batch_pages, chunks):
+                    text = chunk.get("text", "")
+
+                    fitz_page = doc[p_1based - 1]
+                    printed_page, section = (
+                        self.metadata_extractor.extract_page_metadata(
+                            fitz_page, p_1based
+                        )
+                    )
+
+                    quality_result = self.quality_checker.check_page(text)
+
+                    extracted_pages.append(
+                        PageExtraction(
+                            pdf_page=p_1based,
+                            printed_page=printed_page,
+                            section=section,
+                            text=text,
+                            extraction_method="native",
+                            review_required=quality_result.review_required,
+                            quality_flags=quality_result.quality_flags,
+                        )
+                    )
+
+                    if progress_callback:
+                        progress_callback(len(extracted_pages), total_pages)
+
+                logger.info(
+                    "Completed native extraction: %s/%s pages",
+                    len(extracted_pages),
+                    total_pages,
+                )
+
         return extracted_pages
+
 
     def extract_ocr_selective(
         self,
