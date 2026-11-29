@@ -49,3 +49,4 @@ temp/
 # Uploaded user documents — never commit
 backend/storage/uploads/*
 !backend/storage/uploads/.gitkeep
+backend/storage/processed/
