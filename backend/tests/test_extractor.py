@@ -97,3 +97,86 @@ def test_selective_ocr_does_not_overwrite_native(sample_pdf: Path, tmp_path: Pat
     assert ocr_file.exists()
     assert native_pages[0].text == native_text  # Native remains preserved
 
+
+def test_native_extraction_disables_implicit_ocr(
+    sample_pdf: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    captured_kwargs = {}
+
+    def fake_to_markdown(*args, **kwargs):
+        captured_kwargs.update(kwargs)
+        return [{"text": "Native extraction test"} for _ in kwargs["pages"]]
+
+    monkeypatch.setattr(
+        "app.ingestion.extractor.pymupdf4llm.to_markdown",
+        fake_to_markdown,
+    )
+
+    pipeline = PDFExtractionPipeline()
+    pages = pipeline.extract_native(sample_pdf)
+
+    assert len(pages) == 2
+    assert captured_kwargs["use_ocr"] is False
+    assert pages[0].extraction_method == "native"
+
+
+
+def test_native_extraction_processes_pages_in_batches(
+    sample_pdf: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    calls = []
+
+    def fake_to_markdown(*args, **kwargs):
+        calls.append(kwargs["pages"])
+        return [
+            {"text": f"Page {page + 1}"}
+            for page in kwargs["pages"]
+        ]
+
+    monkeypatch.setattr(
+        "app.ingestion.extractor.pymupdf4llm.to_markdown",
+        fake_to_markdown,
+    )
+
+    pipeline = PDFExtractionPipeline()
+    pages = pipeline.extract_native(sample_pdf)
+
+    assert calls == [[0, 1]]
+    assert [page.pdf_page for page in pages] == [1, 2]
+    assert [page.text for page in pages] == ["Page 1", "Page 2"]
+
+
+
+def test_native_extraction_splits_large_documents_into_batches(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    pdf_path = tmp_path / "six_pages.pdf"
+
+    with pymupdf.open() as doc:
+        for _ in range(6):
+            doc.new_page()
+        doc.save(pdf_path)
+
+    calls = []
+
+    def fake_to_markdown(*args, **kwargs):
+        calls.append(kwargs["pages"])
+        return [
+            {"text": f"Page {page + 1}"}
+            for page in kwargs["pages"]
+        ]
+
+    monkeypatch.setattr(
+        "app.ingestion.extractor.pymupdf4llm.to_markdown",
+        fake_to_markdown,
+    )
+
+    pipeline = PDFExtractionPipeline()
+    pages = pipeline.extract_native(pdf_path)
+
+    assert calls == [[0, 1, 2, 3, 4], [5]]
+    assert [page.pdf_page for page in pages] == [1, 2, 3, 4, 5, 6]
+
