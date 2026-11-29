@@ -3,6 +3,7 @@
 
 import logging
 import shutil
+import time
 from threading import RLock
 from uuid import UUID
 
@@ -61,6 +62,7 @@ def _process_document(
     """Extract, chunk, embed, validate, and persist a document."""
 
     db = SessionLocal()
+    total_start = time.perf_counter()
 
     try:
         document = db.scalar(
@@ -99,6 +101,8 @@ def _process_document(
                 )
 
         # Stage 1: Extract PDF pages.
+        stage_start = time.perf_counter()
+        logger.info("Document %s: starting PDF extraction", document_id)
         pages = pipeline.extract_native(
             pdf_path,
             progress_callback=progress,
@@ -116,8 +120,20 @@ def _process_document(
             pages,
             output_dir / "quality_report.csv",
         )
+        logger.info(
+            "Document %s: completed PDF extraction (%d pages) in %.2fs",
+            document_id,
+            len(pages),
+            time.perf_counter() - stage_start,
+        )
 
         # Stage 2: Generate structure-aware chunks.
+        stage_start = time.perf_counter()
+        logger.info(
+            "Document %s: starting semantic chunking (%d pages)",
+            document_id,
+            len(pages),
+        )
         chunker = chunker or SemanticChunker()
 
         chunks = chunker.chunk_pages(
@@ -129,12 +145,19 @@ def _process_document(
             raise ValueError("No chunks could be generated from the PDF")
 
         logger.info(
-            "Document %s: generated %d chunks",
+            "Document %s: completed semantic chunking (%d chunks) in %.2fs",
             document_id,
             len(chunks),
+            time.perf_counter() - stage_start,
         )
 
         # Stage 3: Generate embeddings.
+        stage_start = time.perf_counter()
+        logger.info(
+            "Document %s: starting embedding generation (%d chunks)",
+            document_id,
+            len(chunks),
+        )
         embedding_generator = embedding_generator or EmbeddingGenerator()
 
         vectors = np.asarray(
@@ -143,8 +166,16 @@ def _process_document(
             ),
             dtype=np.float32,
         )
+        logger.info(
+            "Document %s: completed embedding generation (%d vectors) in %.2fs",
+            document_id,
+            len(vectors),
+            time.perf_counter() - stage_start,
+        )
 
         # Stage 4: Validate embeddings and metadata.
+        stage_start = time.perf_counter()
+        logger.info("Document %s: starting embedding validation", document_id)
         validation = validate_embeddings(chunks, vectors)
 
         failed_checks = [
@@ -159,21 +190,34 @@ def _process_document(
             )
 
         logger.info(
-            "Document %s: generated %d embeddings (%d dimensions)",
+            "Document %s: completed embedding validation (%d dimensions) in %.2fs",
             document_id,
-            len(vectors),
             vectors.shape[1],
+            time.perf_counter() - stage_start,
         )
 
         # Stage 5: Persist vectors and chunk metadata.
+        stage_start = time.perf_counter()
+        logger.info("Document %s: starting artifact saving", document_id)
         save_embeddings_and_metadata(
             chunks=chunks,
             vectors=vectors,
             output_dir=output_dir,
             stem="document",
         )
+        logger.info(
+            "Document %s: completed artifact saving in %.2fs",
+            document_id,
+            time.perf_counter() - stage_start,
+        )
 
-	        # Stage 6: Index document chunks in Qdrant.
+        # Stage 6: Index document chunks in Qdrant.
+        stage_start = time.perf_counter()
+        logger.info(
+            "Document %s: starting Qdrant ingestion (%d chunks)",
+            document_id,
+            len(chunks),
+        )
         qdrant_client = get_qdrant_client()
 
         try:
@@ -188,25 +232,41 @@ def _process_document(
             qdrant_client.close()
 
         logger.info(
-            "Document %s: indexed %d chunks in Qdrant",
+            "Document %s: completed Qdrant ingestion (%d chunks) in %.2fs",
             document_id,
             indexed_count,
+            time.perf_counter() - stage_start,
         )
 
         # Mark processed only after all stages succeed.
+        stage_start = time.perf_counter()
+        logger.info(
+            "Document %s: starting final database status update",
+            document_id,
+        )
         document.status = "processed"
         db.commit()
+        logger.info(
+            "Document %s: completed final database status update (status=processed) in %.2fs",
+            document_id,
+            time.perf_counter() - stage_start,
+        )
 
         logger.info(
-            "Document %s processed successfully: %d pages, %d chunks",
+            "Document %s processed successfully: %d pages, %d chunks in %.2fs",
             document_id,
             len(pages),
             len(chunks),
+            time.perf_counter() - total_start,
         )
 
     except Exception:
         db.rollback()
-        logger.exception("Document processing failed: %s", document_id)
+        logger.exception(
+            "Document processing failed after %.2fs: %s",
+            time.perf_counter() - total_start,
+            document_id,
+        )
 
         try:
             document = db.scalar(
