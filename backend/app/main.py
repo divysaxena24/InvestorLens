@@ -1,8 +1,15 @@
 
+import logging
+
 from fastapi import FastAPI
 
 from app.api.routes.chat import router as chat_router
 from app.api.routes.documents import router as documents_router
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
 
 app = FastAPI(
     title="InvestorLens API",
