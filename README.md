@@ -8,15 +8,16 @@ InvestorLens 2.0 transforms long, complex corporate financial documents (e.g., 3
 
 ## Key Features
 
-- **Validated PDF Ingestion**: High-fidelity native PDF extraction via `pymupdf4llm` combined with selective OCR using `rapidocr-onnxruntime` for corrupted glyphs and font CMaps.
+- **Validated PDF Ingestion**: High-fidelity native PDF extraction via `pymupdf4llm` (`use_ocr=False` in native mode to prevent unexpected OCR fallbacks) combined with selective OCR using `rapidocr-onnxruntime` for corrupted glyphs and font CMaps.
 - **Extraction Quality Assurance**: Automated per-page anomaly detection flagging Unicode replacement characters, mojibake encoding issues, suspicious Greek-substituted digits, broken kerning/word spacing, and malformed tables.
 - **Accurate Metadata Preservation**: Header/footer spatial bounding-box inspection mapping PDF pages to true printed report page numbers (resolving multi-page offsets) and document sections without hallucination.
 - **Structure-Aware Semantic Chunking**: Strictly enforced chunk limits (`max_chars=3200`, `overlap_chars=400`) that repeat table headers/separators across splits, safely unpack complex layout-derived tables, prevent mid-word splits, and preserve full page provenance across every chunk.
 - **Dense Vector Embedding & Validation**: Normalized 384-dimensional dense vectors generated via `sentence-transformers/all-MiniLM-L6-v2` with automated checks for count, dimensionality, finiteness, unit L2 norms, unique chunk IDs, and metadata preservation, persisted as compressed NumPy (`.npz`) and JSON artifacts.
-- **Qdrant Vector Store Integration**: Dedicated `investorlens_chunks` collection (384-dim cosine similarity) with deterministic UUIDv5 point IDs and full page/quality metadata payloads.
-- **Authenticated Document API & Background Processing**: FastAPI `/api/v1/documents` endpoints (`POST /upload`, `GET`, `GET /{document_id}`, `DELETE /{document_id}`) protected by Clerk JWT verification (JWKS), per-user document ownership enforcement, 25 MB PDF signature validation, and thread-safe background document processing.
+- **Qdrant Vector Store & Ownership-Filtered Retrieval**: Dedicated `investorlens_chunks` collection (384-dim cosine similarity) with deterministic UUIDv5 point IDs, full page/quality metadata payloads, and `user_id`/`document_id`-scoped vector search.
+- **Evidence-Grounded Financial Chat (RAG)**: Scope-guarded financial Q&A (`app/llm/` + `chat_service.py`) powered by Groq (`openai/gpt-oss-20b`), formatting retrieved chunks as `[Sn]` sources and verifying every citation before returning or persisting answers.
+- **Authenticated Document & Chat APIs**: FastAPI `/api/v1/documents` and `/api/v1/chat` endpoints protected by Clerk JWT verification (JWKS), per-user ownership enforcement, 25 MB PDF signature validation, and thread-safe background document processing with stage-level diagnostic logging.
 - **PostgreSQL Persistence**: SQLAlchemy 2.x data models for `users`, `documents`, `conversations`, and `messages` (including JSONB citation storage).
-- **Next.js Frontend & Clerk Auth**: Next.js 16 App Router workspace with Tailwind CSS v4, shadcn/ui components, Clerk sign-in/sign-up flows, route protection middleware (`src/proxy.ts`), and a responsive Financial Research Dashboard shell.
+- **Next.js Web Application & Clerk Auth**: Next.js 16 App Router workspace with Tailwind CSS v4, shadcn/ui components, Clerk sign-in/sign-up flows, route protection middleware (`src/proxy.ts`), and a responsive Financial Research Dashboard shell.
 
 ---
 
@@ -24,15 +25,16 @@ InvestorLens 2.0 transforms long, complex corporate financial documents (e.g., 3
 
 | Component | Technology | Status / Description |
 | :--- | :--- | :--- |
-| **Backend API** | Python 3.12, FastAPI, Uvicorn | Async REST API with health checks & `/api/v1/documents` routes |
+| **Backend API** | Python 3.12, FastAPI, Uvicorn | Async REST API with health checks, `/api/v1/documents` & `/api/v1/chat` |
 | **Authentication** | Clerk (`@clerk/nextjs`, `PyJWT[crypto]`) | Frontend auth UI/middleware + backend JWKS JWT verification & user sync |
-| **PDF Extraction & OCR** | PyMuPDF (`pymupdf4llm`), RapidOCR ONNX | Native Markdown extraction & targeted fallback OCR |
+| **PDF Extraction & OCR** | PyMuPDF (`pymupdf4llm`), RapidOCR ONNX | Native Markdown extraction (`use_ocr=False`) & targeted fallback OCR |
 | **Chunking & Embeddings** | Custom `SemanticChunker`, `sentence-transformers` | Structure-aware chunking & `all-MiniLM-L6-v2` (384-dim) vectors |
-| **Vector Storage** | Qdrant (`qdrant-client`) | `investorlens_chunks` cosine collection & payload metadata |
+| **Vector Storage** | Qdrant (`qdrant-client`) | `investorlens_chunks` cosine collection, UUIDv5 upserts & filtered search |
+| **LLM Reasoning & RAG** | Groq SDK (`openai/gpt-oss-20b`), Custom Citation Verifier | Scope guard, `[Sn]` evidence retrieval & citation verification |
 | **Relational Storage** | PostgreSQL 17, SQLAlchemy 2, Psycopg 3 | Users, documents, conversations, and messages persistence |
 | **Frontend** | Next.js 16.4, React 19, TypeScript, Tailwind CSS v4, shadcn/ui | Landing page, auth routes, and dashboard workspace UI |
 | **Infrastructure** | Docker Compose | Local `qdrant/qdrant` and `postgres:17-alpine` services |
-| **LLM Reasoning & RAG** | Groq / Llama 3, Retrieval & Analyst modules | Planned / in-progress (`analyst/`, `financial/`, `retrieval/` scaffolds) |
+| **Financial & Hybrid Modules** | `analyst/`, `financial/`, `retrieval/` | Planned / in-progress extension scaffolds |
 
 ---
 
@@ -43,10 +45,11 @@ InvestorLens/
 ├── backend/
 │   ├── app/
 │   │   ├── api/routes/
+│   │   │   ├── chat.py                # Authenticated conversation & financial chat routes
 │   │   │   └── documents.py           # Authenticated document upload, list, get, delete routes
 │   │   ├── core/
-│   │   │   ├── authorization.py       # Document ownership & access control
-│   │   │   ├── config.py              # Pydantic settings (CLERK_ISSUER, etc.)
+│   │   │   ├── authorization.py       # Document & conversation ownership access control
+│   │   │   ├── config.py              # Pydantic settings (Clerk, Qdrant, Groq)
 │   │   │   ├── deps.py                # FastAPI auth dependency & Clerk-to-DB user sync
 │   │   │   └── security.py            # Clerk RS256 JWKS JWT verification
 │   │   ├── db/
@@ -61,30 +64,33 @@ InvestorLens/
 │   │   │   ├── models.py              # Ingestion dataclasses (PageExtraction, DocumentChunk, etc.)
 │   │   │   ├── quality.py             # Extraction quality heuristics & anomaly flags
 │   │   │   └── report.py              # Quality audit CSV report generator
+│   │   ├── llm/
+│   │   │   ├── citations.py           # Evidence formatting & [Sn] citation verification
+│   │   │   ├── groq_client.py         # Cached Groq client & completion helper
+│   │   │   ├── prompts.py             # Financial analyst system & user prompt builders
+│   │   │   ├── retrieval.py           # Query embedding & Qdrant evidence retrieval
+│   │   │   └── scope.py               # Financial vs non-financial scope classifier
 │   │   ├── models/                    # SQLAlchemy models (user, document, conversation, message)
 │   │   ├── schemas/                   # Pydantic request/response schemas
 │   │   ├── services/
-│   │   │   ├── document_processor.py  # Background extraction, chunking & embedding worker
+│   │   │   ├── chat_service.py        # End-to-end evidence-grounded Q&A orchestration
+│   │   │   ├── document_processor.py  # Background extraction, chunking, embedding & Qdrant worker
 │   │   │   └── file_storage.py        # PDF validation (25 MB limit, %PDF- header) & UUID storage
 │   │   ├── vectorstore/
-│   │   │   └── collections.py         # Qdrant collection setup (investorlens_chunks)
+│   │   │   ├── client.py              # QdrantClient factory
+│   │   │   ├── collections.py         # Qdrant collection setup (investorlens_chunks)
+│   │   │   ├── ingestion.py           # Deterministic UUIDv5 point upserts
+│   │   │   └── retrieval.py           # Ownership-filtered vector search & point deletion
 │   │   ├── analyst/                   # AI analyst module (scaffold)
 │   │   ├── financial/                 # Financial metrics module (scaffold)
 │   │   ├── retrieval/                 # Hybrid retrieval module (scaffold)
-│   │   └── main.py                    # FastAPI app initialization & health endpoints
+│   │   └── main.py                    # FastAPI app initialization, logging & health endpoints
 │   ├── data/
 │   │   ├── raw/                       # Raw annual reports (e.g., TCS Annual Report 2024-25)
 │   │   └── processed/                 # Extracted Markdown, CSV audits & compressed embeddings
-│   ├── scripts/
-│   │   ├── extract_pdf.py             # Native PDF extraction script
-│   │   ├── compare_extraction.py      # Selective OCR comparison script
-│   │   ├── embed_document.py          # End-to-end extraction -> chunking -> embedding pipeline
-│   │   ├── ingest_qdrant.py           # Load precomputed .npz & JSON chunks into Qdrant
-│   │   ├── render_pdf_page.py         # High-res PDF page renderer
-│   │   ├── test_embeddings.py         # Standalone semantic similarity check
-│   │   ├── test_ocr_batch.py          # Batch OCR verification script
-│   │   └── test_ocr_page.py           # Single-page OCR verification script
-│   ├── tests/                         # Pytest suite (61 tests across 10 test modules)
+│   ├── scripts/                       # Extraction, OCR, embedding, Qdrant & diagnostic scripts
+│   ├── storage/                       # Runtime uploaded PDFs & per-document processed artifacts
+│   ├── tests/                         # Pytest suite (100 tests across 15 test modules)
 │   └── pyproject.toml                 # Backend dependencies managed with uv
 ├── frontend/
 │   ├── src/
@@ -99,7 +105,9 @@ InvestorLens/
 │   │   │   └── ui/                    # Reusable shadcn/ui primitives
 │   │   └── proxy.ts                   # Clerk middleware protecting /dashboard routes
 │   └── package.json                   # Next.js 16, React 19, Tailwind CSS v4, Clerk
-├── docs/                              # Architecture & Business Requirements (BRD.md)
+├── docs/
+│   ├── architecture.md                # System, ingestion & RAG architecture documentation
+│   └── BRD.md                         # Business Requirements Document
 ├── docker-compose.yml                 # Local Qdrant & PostgreSQL 17 services
 └── .env.example                       # Environment variable template
 ```
