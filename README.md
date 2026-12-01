@@ -114,6 +114,26 @@ InvestorLens/
 
 ---
 
+## API Endpoints
+
+All `/api/v1/*` endpoints require a Clerk `Bearer` JWT and enforce per-user resource ownership.
+
+- **Health & Status**
+  - `GET /` — API metadata & running status
+  - `GET /health` — Service health check
+- **Documents (`/api/v1/documents`)**
+  - `POST /api/v1/documents/upload` — Upload a PDF (<= 25 MB, `%PDF-` validated) and trigger background ingestion + Qdrant indexing
+  - `GET /api/v1/documents` — List documents owned by the authenticated user
+  - `GET /api/v1/documents/{document_id}` — Retrieve metadata & processing status for an owned document
+  - `DELETE /api/v1/documents/{document_id}` — Delete document record, uploaded PDF, and processed artifacts
+- **Financial Chat (`/api/v1/chat`)**
+  - `POST /api/v1/chat/conversations` — Create a conversation for an owned, `processed` document
+  - `GET /api/v1/chat/conversations` — List conversations owned by the authenticated user
+  - `POST /api/v1/chat/conversations/{conversation_id}/messages` — Submit a question and receive a citation-verified answer
+  - `GET /api/v1/chat/conversations/{conversation_id}/messages` — Retrieve message history with persisted citations
+
+---
+
 ## Current Status & Real-World Validation
 
 ### TCS Integrated Annual Report 2024-25 (336 Pages)
@@ -121,7 +141,7 @@ InvestorLens/
 - **Selective OCR Validation**: PDF Page 307 (Printed Page 305, Standalone Financial Statements Note 25) validated against rendered high-res image; all 10 financial ratios verified with OCR recovering glyph-corrupted values without overwriting native output.
 - **Chunking**: Generated **532 chunks** strictly bounded by `max_chars=3200` (min: 9, max: 3,200). Complex layout tables (e.g., Pages 66-67 AGM notices) safely unpacked with zero size violations.
 - **Dense Embeddings**: Generated **532 normalized 384-dimensional vectors** (100% finite, unit L2 norm, unique chunk IDs) stored compactly in `tcs_annual_report_2025_vectors.npz` (732 KB) and `tcs_annual_report_2025_chunks.json`.
-- **Automated Test Suite**: 61 tests in `backend/tests/` covering health endpoints, PDF extraction, metadata offsets, quality checks, chunking edge cases, embedding validation, document processor locking/error handling, and authenticated document API routes.
+- **Automated Test Suite**: 100 tests across 15 test modules in `backend/tests/` covering health endpoints, PDF extraction, metadata offsets, quality checks, chunking edge cases, embedding validation, document processor locking/error handling, Qdrant ingestion/retrieval, LLM scope/citation verification, and authenticated document & chat API routes.
 
 ---
 
@@ -131,10 +151,10 @@ InvestorLens/
 - Python 3.12+ and [`uv`](https://github.com/astral-sh/uv)
 - Node.js 20+ and `npm`
 - Docker & Docker Compose (for local Qdrant and PostgreSQL)
-- Clerk application keys for authentication
+- Clerk application keys and Groq API key
 
 ### 1. Environment Configuration
-Copy `.env.example` to `.env` (and configure `backend/.env` and `frontend/.env.local` as needed) with your PostgreSQL, Qdrant, and Clerk credentials (`POSTGRES_PASSWORD`, `DATABASE_URL`, `CLERK_ISSUER`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`).
+Copy `.env.example` to `.env` (and configure `backend/.env` and `frontend/.env.local` as needed) with your PostgreSQL, Qdrant, Groq, and Clerk credentials (`POSTGRES_PASSWORD`, `DATABASE_URL`, `QDRANT_URL`, `GROQ_API_KEY`, `CLERK_ISSUER`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`).
 
 ### 2. Start Infrastructure Services
 ```bash
@@ -146,7 +166,7 @@ docker compose up -d
 cd backend
 uv sync
 uv run pytest
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --reload-exclude "storage/*"
 ```
 
 #### Ingestion & Vector Store CLI Scripts
