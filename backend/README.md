@@ -1,16 +1,16 @@
 # InvestorLens Backend
 
-The FastAPI-powered backend ingestion and financial intelligence pipeline for InvestorLens.
+The FastAPI-powered backend API, document ingestion pipeline, vector store integration, and evidence-grounded RAG chat engine for InvestorLens.
 
 ---
 
-## Ingestion Architecture
+## Ingestion & RAG Architecture
 
 ```text
-Raw PDF (e.g. TCS FY25)
+Raw PDF (uploaded via /api/v1/documents/upload or CLI)
        │
        ▼
-[ PDFExtractionPipeline ] ──► Quality Checks & Header/Footer Inspection
+[ PDFExtractionPipeline ] ──► Native extraction (use_ocr=False) + Quality Checks
        │                       ├── Printed page vs PDF page offset resolution
        │                       └── Quality Flags (replacements, mojibake, spacing, tables)
        ▼
@@ -19,10 +19,13 @@ Raw PDF (e.g. TCS FY25)
        │                       ├── Safe unpacking of complex layout tables
        │                       └── Zero page-boundary crossing
        ▼
-[ EmbeddingGenerator ] ─────► all-MiniLM-L6-v2 (384-dimensional dense vectors)
+[ EmbeddingGenerator ] ─────► all-MiniLM-L6-v2 (384-dimensional normalized vectors)
        │
        ▼
-[ Persistence & Validation ] ─► Compressed NumPy (.npz) + JSON Metadata
+[ Persistence & Qdrant ] ───► Compressed NumPy (.npz) + JSON + Qdrant Upsert (UUIDv5)
+       │
+       ▼
+[ RAG Chat Engine ] ────────► Scope Guard -> Qdrant Search -> Groq LLM -> Citation Check
 ```
 
 ---
@@ -32,28 +35,51 @@ Raw PDF (e.g. TCS FY25)
 ```text
 backend/
 ├── app/
+│   ├── api/routes/
+│   │   ├── documents.py       # /api/v1/documents (upload, list, get, delete)
+│   │   └── chat.py            # /api/v1/chat (conversations & grounded messages)
+│   ├── core/
+│   │   ├── authorization.py   # Document & conversation ownership checks
+│   │   ├── config.py          # Pydantic settings (Clerk, Qdrant, Groq)
+│   │   ├── deps.py            # Auth dependency & Clerk-to-DB user sync
+│   │   └── security.py        # Clerk RS256 JWKS JWT verification
+│   ├── db/
+│   │   └── database.py        # SQLAlchemy engine, SessionLocal, get_db
 │   ├── ingestion/
+│   │   ├── artifacts.py       # Embedding validation & .npz / JSON persistence
+│   │   ├── chunker.py         # Structure-aware semantic chunker
+│   │   ├── compare.py         # Non-destructive native-vs-OCR diff checker
+│   │   ├── embeddings.py      # Dense vector embedding generator
+│   │   ├── extractor.py       # Native extraction & selective OCR coordinator
+│   │   ├── metadata.py        # Spatial header/footer metadata extractor
 │   │   ├── models.py          # PageExtraction, DocumentChunk, PageComparison
 │   │   ├── quality.py         # Quality heuristic checker & anomaly detection
-│   │   ├── metadata.py        # Spatial header/footer metadata extractor
-│   │   ├── extractor.py       # Native extraction & selective OCR coordinator
-│   │   ├── compare.py         # Non-destructive native-vs-OCR diff checker
-│   │   ├── report.py          # Extraction quality CSV generator
-│   │   ├── chunker.py         # Structure-aware semantic chunker
-│   │   └── embeddings.py      # Dense vector embedding generator
-│   ├── main.py                # FastAPI app initialization and health endpoints
-│   └── ...                    # Core, models, retrieval, financial services
+│   │   └── report.py          # Extraction quality CSV generator
+│   ├── llm/
+│   │   ├── citations.py       # [Sn] evidence formatting & citation verification
+│   │   ├── groq_client.py     # Cached Groq client & completion helper
+│   │   ├── prompts.py         # Financial analyst system & user prompt builders
+│   │   ├── retrieval.py       # Query embedding & Qdrant evidence retrieval
+│   │   └── scope.py           # Financial vs non-financial question classifier
+│   ├── models/                # SQLAlchemy models (user, document, conversation, message)
+│   ├── schemas/               # Pydantic schemas (user, document, conversation, message)
+│   ├── services/
+│   │   ├── chat_service.py    # End-to-end financial Q&A orchestration
+│   │   ├── document_processor.py  # Thread-safe background ingestion worker
+│   │   └── file_storage.py    # PDF validation (25 MB limit, %PDF-) & UUID storage
+│   ├── vectorstore/
+│   │   ├── client.py          # QdrantClient factory
+│   │   ├── collections.py     # Qdrant collection setup (investorlens_chunks)
+│   │   ├── ingestion.py       # Deterministic UUIDv5 point upserts
+│   │   └── retrieval.py       # Ownership-filtered Qdrant vector search
+│   └── main.py                # FastAPI app initialization, logging & routers
 ├── data/
 │   ├── raw/                   # Source documents
-│   └── processed/             # Extraction outputs, quality reports, and embeddings
-├── scripts/
-│   ├── extract_pdf.py         # Extracts PDF to Markdown with full quality report
-│   ├── compare_extraction.py  # Selective OCR comparison and ratio verification
-│   ├── render_pdf_page.py     # High-resolution PDF page image renderer
-│   ├── test_embeddings.py     # Standalone semantic similarity test script
-│   └── embed_document.py      # Complete end-to-end ingestion & embedding pipeline
-├── tests/                     # Pytest suite with 35+ test cases
-└── pyproject.toml             # Python 3.12 dependencies and configuration
+│   └── processed/             # CLI extraction outputs, quality reports & embeddings
+├── scripts/                   # Standalone extraction, OCR, embedding & Qdrant scripts
+├── storage/                   # Runtime uploaded PDFs & per-document processed artifacts
+├── tests/                     # Pytest suite (15 test modules)
+└── pyproject.toml             # Python 3.12 dependencies managed with uv
 ```
 
 ---
@@ -72,7 +98,13 @@ uv sync
 uv run pytest
 ```
 
-### 3. Pipeline CLI Commands
+### 3. Run API Server
+
+```bash
+uv run uvicorn app.main:app --reload --reload-exclude "storage/*"
+```
+
+### 4. Pipeline CLI Commands
 
 - **Run Full Native Extraction & Quality Audit**:
   ```bash
@@ -89,3 +121,8 @@ uv run pytest
   uv run python scripts/embed_document.py --pdf data/raw/tcs_annual_report_2025.pdf
   ```
 
+- **Initialize Qdrant Collection & Ingest Embeddings**:
+  ```bash
+  uv run python -m app.vectorstore.collections
+  uv run python scripts/ingest_qdrant.py
+  ```
