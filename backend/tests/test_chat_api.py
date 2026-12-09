@@ -1,23 +1,21 @@
 
 """Integration tests for InvestorLens chat API."""
 
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from app.models.conversation import Conversation
 from app.models.document import Document
 from app.models.message import Message
-from datetime import UTC, datetime, timedelta
-base_time = datetime.now(UTC)
 
 BASE_URL = "/api/v1/chat"
-
 
 
 def create_document(db_session, user_id, document_status="processed"):
     document = Document(
         user_id=user_id,
         filename="annual-report.pdf",
-	storage_key=f"annual-report-{uuid4()}.pdf",	
+        storage_key=f"annual-report-{uuid4()}.pdf",
         mime_type="application/pdf",
         file_size_bytes=1024,
         status=document_status,
@@ -210,8 +208,6 @@ def test_list_messages_returns_conversation_history(
     conversation = create_conversation(
         db_session, test_user.id, document.id
     )
-
-        from datetime import UTC, datetime, timedelta
 
     base_time = datetime.now(UTC)
 
