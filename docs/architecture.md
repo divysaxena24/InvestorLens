@@ -46,3 +46,4 @@ When a user posts a question to `POST /api/v1/chat/conversations/{conversation_i
 4. **Grounded Generation (`app/llm/prompts.py`, `app/llm/groq_client.py`)**: Sends retrieved `[S1]`, `[S2]`, ... evidence blocks to Groq with strict citation instructions.
 5. **Citation Verification (`app/llm/citations.py`)**: Resolves cited `[Sn]` IDs against the retrieved `source_map`. If any citation is unresolvable or no valid citations are present, the service returns a safe insufficient-evidence response rather than hallucinated claims.
 6. **Persistence**: Stores both the user message and assistant message (with JSONB `citations`) in PostgreSQL.
+
