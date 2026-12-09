@@ -6,8 +6,11 @@ from uuid import uuid4
 from app.models.conversation import Conversation
 from app.models.document import Document
 from app.models.message import Message
+from datetime import UTC, datetime, timedelta
+base_time = datetime.now(UTC)
 
 BASE_URL = "/api/v1/chat"
+
 
 
 def create_document(db_session, user_id, document_status="processed"):
@@ -208,18 +211,24 @@ def test_list_messages_returns_conversation_history(
         db_session, test_user.id, document.id
     )
 
+        from datetime import UTC, datetime, timedelta
+
+    base_time = datetime.now(UTC)
+
     db_session.add_all(
         [
             Message(
                 conversation_id=conversation.id,
                 role="user",
                 content="What was the revenue?",
+                created_at=base_time,
             ),
             Message(
                 conversation_id=conversation.id,
                 role="assistant",
                 content="Revenue was reported in the document.",
                 citations=[],
+                created_at=base_time + timedelta(seconds=1),
             ),
         ]
     )
