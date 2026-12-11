@@ -78,11 +78,11 @@ export default function ChatPage() {
     }
   }, [getToken])
 
-  useEffect(() => {
-    if (isLoaded && isSignedIn) {
-      void loadWorkspace()
-    }
-  }, [isLoaded, isSignedIn, loadWorkspace])
+ useEffect(() => {
+  if (isLoaded && isSignedIn) {
+    void Promise.resolve().then(() => loadWorkspace())
+  }
+}, [isLoaded, isSignedIn, loadWorkspace])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
