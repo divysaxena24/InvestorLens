@@ -24,7 +24,14 @@ export interface Conversation {
 }
 
 export interface Citation {
-  [key: string]: unknown
+  source_id: string
+  document_id: string
+  chunk_id: string
+  page_start: number
+  page_end: number
+  printed_page: number | null
+  section: string | null
+  content_type: string
 }
 
 export interface Message {
