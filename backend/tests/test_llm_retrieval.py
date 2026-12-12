@@ -153,3 +153,97 @@ def test_retrieval_rejects_invalid_document_id(user_id):
             user_id=user_id,
             document_id="invalid-id",
         )
+
+
+def test_amount_reranking_prefers_actual_revenue_over_ratio():
+    ratio = SimpleNamespace(
+        payload={
+            "content": (
+                "|EBIT / Total Revenue||24.3|"
+                "\n|Total Revenue||6.0|"
+            )
+        },
+        score=0.52,
+    )
+
+    actual_revenue = SimpleNamespace(
+        payload={
+            "content": (
+                "On a consolidated basis, the revenue from operations "
+                "for FY 2025 was ₹255,324 crore."
+            )
+        },
+        score=0.46,
+    )
+
+    ranked = retrieval._rerank_points(
+        "What was TCS total revenue for FY 2024-25?",
+        [ratio, actual_revenue],
+    )
+
+    assert ranked[0] is actual_revenue
+
+
+def test_percentage_reranking_prefers_growth_percentage():
+    amount = SimpleNamespace(
+        payload={
+            "content": (
+                "|Revenue from operations|255,324|"
+            )
+        },
+        score=0.52,
+    )
+
+    growth = SimpleNamespace(
+        payload={
+            "content": (
+                "On a reported basis, TCS revenue grew 6.0% in FY 2025."
+            )
+        },
+        score=0.46,
+    )
+
+    ranked = retrieval._rerank_points(
+        "What was TCS revenue growth percentage?",
+        [amount, growth],
+    )
+
+    assert ranked[0] is growth
+
+
+def test_ratio_reranking_prefers_revenue_ratio():
+    amount = SimpleNamespace(
+        payload={
+            "content": (
+                "Revenue from operations was ₹255,324 crore."
+            )
+        },
+        score=0.52,
+    )
+
+    ratio = SimpleNamespace(
+        payload={
+            "content": (
+                "|EBIT / Total Revenue||24.3|"
+            )
+        },
+        score=0.46,
+    )
+
+    ranked = retrieval._rerank_points(
+        "What was EBIT to total revenue ratio?",
+        [amount, ratio],
+    )
+
+    assert ranked[0] is ratio
+
+
+def test_amount_relevance_rejects_ratio_table():
+    text = (
+        "|Employee Cost / Total Revenue||57.1|"
+        "\n|EBIT / Total Revenue||24.3|"
+    )
+
+    score = retrieval._metric_relevance(text, "amount")
+
+    assert score == 0.0
