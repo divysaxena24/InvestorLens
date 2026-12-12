@@ -31,7 +31,7 @@ def retrieve_financial_evidence(
     question: str,
     user_id: str,
     document_id: str,
-    limit: int = 5,
+    limit: int = 10,
 ) -> RetrievalResult:
     """Retrieve relevant chunks from one owned document."""
 
