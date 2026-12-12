@@ -1,6 +1,7 @@
 
 """Orchestrate query embedding and secure Qdrant evidence retrieval."""
 
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from uuid import UUID
@@ -20,6 +21,59 @@ class RetrievalResult:
     retrieved_count: int
 
 
+STOP_WORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from",
+    "in", "is", "it", "of", "on", "or", "the", "to", "was", "were",
+    "what", "when", "where", "which", "who", "with",
+}
+
+TOKEN_PATTERN = re.compile(r"[a-z]+|\d+(?:\.\d+)?", re.IGNORECASE)
+
+
+def _tokenize(text: str) -> set[str]:
+    """Extract meaningful terms for lightweight lexical reranking."""
+
+    return {
+        token.lower()
+        for token in TOKEN_PATTERN.findall(text)
+        if token.lower() not in STOP_WORDS and len(token) > 1
+    }
+
+
+def _rerank_points(question: str, points: list) -> list:
+    """Combine semantic similarity with lexical relevance."""
+
+    query_terms = _tokenize(question)
+
+    if not query_terms:
+        return points
+
+    def ranking(point):
+        payload = point.payload or {}
+        content = payload.get("content", "")
+        section = payload.get("section") or ""
+        searchable_text = f"{section} {content}"
+        content_terms = _tokenize(searchable_text)
+
+        overlap = len(query_terms & content_terms) / len(query_terms)
+        phrase_match = (
+            1.0
+            if question.lower().strip() in searchable_text.lower()
+            else 0.0
+        )
+        semantic_score = float(getattr(point, "score", 0.0) or 0.0)
+
+        combined_score = (
+            0.55 * semantic_score
+            + 0.35 * overlap
+            + 0.10 * phrase_match
+        )
+
+        return combined_score
+
+    return sorted(points, key=ranking, reverse=True)
+
+
 @lru_cache(maxsize=1)
 def get_embedding_generator() -> EmbeddingGenerator:
     """Load and reuse one embedding model instance."""
@@ -33,7 +87,7 @@ def retrieve_financial_evidence(
     document_id: str,
     limit: int = 10,
 ) -> RetrievalResult:
-    """Retrieve relevant chunks from one owned document."""
+    """Retrieve and rerank evidence from one owned document."""
 
     if not question.strip():
         raise ValueError("Question cannot be empty")
@@ -57,7 +111,8 @@ def retrieve_financial_evidence(
     finally:
         client.close()
 
-    context, source_map = build_evidence_context(points)
+    ranked_points = _rerank_points(question, points)
+    context, source_map = build_evidence_context(ranked_points)
 
     return RetrievalResult(
         context=context,
