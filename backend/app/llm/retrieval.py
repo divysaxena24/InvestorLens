@@ -29,6 +29,39 @@ STOP_WORDS = {
 
 TOKEN_PATTERN = re.compile(r"[a-z]+|\d+(?:\.\d+)?", re.IGNORECASE)
 
+AMOUNT_TERMS = {
+    "amount", "value", "revenue", "income", "profit", "sales",
+    "turnover", "expense", "assets", "liabilities", "cash",
+    "debt", "capital", "earnings",
+}
+
+PERCENTAGE_TERMS = {
+    "percentage", "percent", "growth", "margin", "rate",
+    "yield", "return",
+}
+
+RATIO_TERMS = {"ratio", "multiple", "times"}
+
+AMOUNT_UNIT_PATTERN = re.compile(
+    r"(?:₹|rs\.?|inr|crore|crores|million|billion|lakh|lakhs)",
+    re.IGNORECASE,
+)
+
+NUMBER_PATTERN = re.compile(
+    r"\d[\d,\s]*(?:\.\s*\d+)?"
+)
+
+PERCENT_PATTERN = re.compile(
+    r"\d[\d.\s]*%"
+)
+
+REVENUE_TERMS = (
+    "revenue from operations",
+    "total revenue",
+    "revenue",
+    "turnover",
+)
+
 
 def _tokenize(text: str) -> set[str]:
     """Extract meaningful terms for lightweight lexical reranking."""
@@ -40,36 +73,192 @@ def _tokenize(text: str) -> set[str]:
     }
 
 
+def _requested_metric_type(question: str) -> str:
+    """Classify the requested financial value."""
+
+    terms = _tokenize(question)
+
+    if terms & RATIO_TERMS:
+        return "ratio"
+
+    if terms & PERCENTAGE_TERMS:
+        return "percentage"
+
+    if terms & AMOUNT_TERMS:
+        return "amount"
+
+    return "general"
+
+
+def _line_metric_score(line: str, metric_type: str) -> float:
+    """Score evidence using local metric and value co-occurrence."""
+
+    normalized = re.sub(r"\s+", " ", line.lower()).strip()
+
+    if not normalized:
+        return 0.0
+
+    is_ratio_row = (
+        "/" in normalized
+        and any(term in normalized for term in REVENUE_TERMS)
+    )
+
+    if metric_type == "amount":
+        if is_ratio_row:
+            return 0.0
+
+        has_metric = any(
+            term in normalized for term in REVENUE_TERMS
+        )
+        has_unit = bool(AMOUNT_UNIT_PATTERN.search(normalized))
+        has_number = bool(NUMBER_PATTERN.search(normalized))
+
+        if has_metric and has_unit and has_number:
+            return 1.0
+
+        if has_metric and has_number:
+            return 0.65
+
+        return 0.0
+
+    if metric_type == "percentage":
+        has_percentage = bool(PERCENT_PATTERN.search(normalized))
+
+        if has_percentage and (
+            any(term in normalized for term in REVENUE_TERMS)
+            or "growth" in normalized
+            or "margin" in normalized
+        ):
+            return 1.0
+
+        return 0.0
+
+    if metric_type == "ratio":
+        if is_ratio_row:
+            return 1.0
+        return 0.0
+
+    return 0.5
+
+
+
+def _metric_relevance(text: str, metric_type: str) -> float:
+    """Score financial evidence using metric labels and table context."""
+
+    lines = text.splitlines()
+    scores = []
+
+    for index, line in enumerate(lines):
+        normalized = re.sub(r"\s+", " ", line.lower()).strip()
+
+        if not normalized:
+            continue
+
+        is_ratio_row = (
+            "/" in normalized
+            and "total revenue" in normalized
+        )
+
+        if metric_type == "amount":
+            if is_ratio_row:
+                continue
+
+            # Require an actual revenue metric, not revenue recognition.
+            has_revenue_label = bool(
+                re.search(
+                    r"\brevenue\s+from\s+operations\b|\btotal\s+revenue\b",
+                    normalized,
+                )
+            )
+
+            if not has_revenue_label:
+                continue
+
+            has_number = bool(NUMBER_PATTERN.search(normalized))
+
+            # Table unit headers can be several lines before the data row.
+            context_start = max(0, index - 10)
+            context_end = min(len(lines), index + 2)
+
+            table_context = " ".join(
+                lines[context_start:context_end]
+            ).lower()
+
+            has_unit = bool(
+                AMOUNT_UNIT_PATTERN.search(table_context)
+            )
+
+            scores.append(
+                1.0 if has_number and has_unit else 0.0
+            )
+
+        elif metric_type == "percentage":
+            surrounding = " ".join(
+                lines[max(0, index - 1):index + 2]
+            ).lower()
+
+            has_percentage = bool(
+                PERCENT_PATTERN.search(normalized)
+            )
+
+            has_growth_context = (
+                "growth" in surrounding
+                or "margin" in surrounding
+            )
+
+            scores.append(
+                1.0
+                if has_percentage and has_growth_context
+                else 0.0
+            )
+
+        elif metric_type == "ratio":
+            scores.append(
+                1.0 if is_ratio_row else 0.0
+            )
+
+        else:
+            scores.append(0.5)
+
+    return max(scores, default=0.0)
+
+
 def _rerank_points(question: str, points: list) -> list:
-    """Combine semantic similarity with lexical relevance."""
+    """Combine semantic, lexical, and local metric relevance."""
 
     query_terms = _tokenize(question)
 
     if not query_terms:
         return points
 
+    metric_type = _requested_metric_type(question)
+
     def ranking(point):
         payload = point.payload or {}
         content = payload.get("content", "")
         section = payload.get("section") or ""
-        searchable_text = f"{section} {content}"
+        searchable_text = f"{section}\n{content}"
+
         content_terms = _tokenize(searchable_text)
 
-        overlap = len(query_terms & content_terms) / len(query_terms)
-        phrase_match = (
-            1.0
-            if question.lower().strip() in searchable_text.lower()
-            else 0.0
-        )
-        semantic_score = float(getattr(point, "score", 0.0) or 0.0)
-
-        combined_score = (
-            0.55 * semantic_score
-            + 0.35 * overlap
-            + 0.10 * phrase_match
+        overlap = (
+            len(query_terms & content_terms) / len(query_terms)
         )
 
-        return combined_score
+        semantic_score = float(
+            getattr(point, "score", 0.0) or 0.0
+        )
+
+        metric_score = _metric_relevance(
+            content,
+            metric_type,
+        )
+
+        return (
+            0.40 * semantic_score
+            + 0.20 * overlap
+            + 0.40 * metric_score
+        )
 
     return sorted(points, key=ranking, reverse=True)
 
@@ -85,7 +274,7 @@ def retrieve_financial_evidence(
     question: str,
     user_id: str,
     document_id: str,
-    limit: int = 10,
+    limit: int = 50,
 ) -> RetrievalResult:
     """Retrieve and rerank evidence from one owned document."""
 
