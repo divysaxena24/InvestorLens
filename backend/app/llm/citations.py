@@ -7,6 +7,8 @@ from typing import Any
 
 CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
 
+DEFAULT_MAX_CONTEXT_CHARS = 8000
+
 
 @dataclass(frozen=True)
 class EvidenceSource:
@@ -24,13 +26,18 @@ class EvidenceSource:
 
 def build_evidence_context(
     points: list[Any],
+    max_chars: int = DEFAULT_MAX_CONTEXT_CHARS,
 ) -> tuple[str, dict[str, EvidenceSource]]:
-    """Format Qdrant results and retain their citation metadata."""
+    """Format evidence within a strict character budget."""
+
+    if max_chars <= 0:
+        raise ValueError("Context character budget must be positive")
 
     context_parts: list[str] = []
     source_map: dict[str, EvidenceSource] = {}
+    current_chars = 0
 
-    for index, point in enumerate(points, start=1):
+    for point in points:
         payload = point.payload or {}
 
         content = payload.get("content")
@@ -66,9 +73,9 @@ def build_evidence_context(
         if not isinstance(content_type, str):
             content_type = "unknown"
 
-        source_id = f"S{index}"
+        source_id = f"S{len(source_map) + 1}"
 
-        source_map[source_id] = EvidenceSource(
+        source = EvidenceSource(
             source_id=source_id,
             document_id=document_id,
             chunk_id=chunk_id,
@@ -79,13 +86,24 @@ def build_evidence_context(
             content_type=content_type,
         )
 
-        context_parts.append(
+        formatted = (
             f"[{source_id}]\n"
             f"Section: {section or 'Not specified'}\n"
             f"PDF pages: {page_start}-{page_end}\n"
             f"Content type: {content_type}\n"
             f"Evidence:\n{content.strip()}"
         )
+
+        separator = "\n\n---\n\n" if context_parts else ""
+        required_chars = len(separator) + len(formatted)
+
+        # Never cut a chunk in the middle. Skip it if it does not fit.
+        if current_chars + required_chars > max_chars:
+            continue
+
+        context_parts.append(formatted)
+        source_map[source_id] = source
+        current_chars += required_chars
 
     return "\n\n---\n\n".join(context_parts), source_map
 
