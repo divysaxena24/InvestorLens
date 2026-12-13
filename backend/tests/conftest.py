@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+from app.models.financial_kpi import FinancialKPI  # noqa: F401
 
 from app.core.deps import get_current_user
 from app.db.database import Base, get_db
