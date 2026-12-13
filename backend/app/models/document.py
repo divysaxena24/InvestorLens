@@ -2,6 +2,7 @@
 import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
+from app.models.financial_kpi import FinancialKPI
 
 from sqlalchemy import (
     BigInteger,
@@ -92,6 +93,11 @@ class Document(Base):
     )
 
     conversations: Mapped[list["Conversation"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
+    )
+
+    financial_kpis: Mapped[list["FinancialKPI"]] = relationship(
         back_populates="document",
         cascade="all, delete-orphan",
     )
