@@ -80,14 +80,14 @@ class FinancialKPI(Base):
         nullable=True,
     )
 
-    fiscal_period: Mapped[str] = mapped_column(
+    fiscal_period: Mapped[str | None] = mapped_column(
         String(20),
-        nullable=False,
+        nullable=True,
     )
 
-    reporting_basis: Mapped[str] = mapped_column(
+    reporting_basis: Mapped[str | None] = mapped_column(
         String(30),
-        nullable=False,
+        nullable=True,
     )
 
     source_pdf_page: Mapped[int] = mapped_column(
