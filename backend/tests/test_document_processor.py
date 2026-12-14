@@ -1,5 +1,6 @@
 
 import json
+from decimal import Decimal
 from threading import Event, Thread
 from types import SimpleNamespace
 from uuid import uuid4
@@ -9,7 +10,9 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.ingestion.chunker import DocumentChunk
+from app.ingestion.kpi_extractor import KPIExtractionResult
 from app.models.document import Document
+from app.models.financial_kpi import FinancialKPI
 from app.services import document_processor
 
 
@@ -139,6 +142,31 @@ def test_process_document_success(
         "PDFExtractionPipeline",
         FakePipeline,
     )
+
+    # Mock KPI extraction with a known financial result.
+    kpi_result = KPIExtractionResult(
+        metric_key="revenue_from_operations",
+        metric_label="Revenue from operations",
+        value=Decimal("255324"),
+        raw_value="255324",
+        currency="INR",
+        unit="crore",
+        fiscal_period="FY2025",
+        reporting_basis="consolidated",
+        source_pdf_page=180,
+        source_printed_page=179,
+        source_section="Consolidated Statement of Profit and Loss",
+        source_text="Revenue from operations | 255324",
+        extraction_method="deterministic",
+        review_required=False,
+    )
+
+    monkeypatch.setattr(
+        document_processor,
+        "extract_financial_kpis",
+        lambda pages: [kpi_result],
+    )
+
     monkeypatch.setattr(
         document_processor,
         "SemanticChunker",
@@ -211,6 +239,33 @@ def test_process_document_success(
         "This is a test financial report."
     )
     assert saved_chunks[0]["document_id"] == str(document.id)
+
+    # Verify KPI persistence.
+    persisted_kpis = (
+        processor_db.query(FinancialKPI)
+        .filter(FinancialKPI.document_id == document.id)
+        .all()
+    )
+
+    assert len(persisted_kpis) == 1
+
+    persisted_kpi = persisted_kpis[0]
+
+    assert persisted_kpi.metric_key == "revenue_from_operations"
+    assert persisted_kpi.metric_label == "Revenue from operations"
+    assert persisted_kpi.value == Decimal("255324")
+    assert persisted_kpi.raw_value == "255324"
+    assert persisted_kpi.currency == "INR"
+    assert persisted_kpi.unit == "crore"
+    assert persisted_kpi.fiscal_period == "FY2025"
+    assert persisted_kpi.reporting_basis == "consolidated"
+    assert persisted_kpi.source_pdf_page == 180
+    assert persisted_kpi.source_printed_page == 179
+    assert persisted_kpi.source_section == (
+        "Consolidated Statement of Profit and Loss"
+    )
+    assert persisted_kpi.extraction_method == "deterministic"
+    assert persisted_kpi.review_required is False
 
     # Verify Qdrant indexing.
     assert len(qdrant_calls) == 1
