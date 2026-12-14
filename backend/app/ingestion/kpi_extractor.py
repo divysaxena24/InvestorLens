@@ -114,13 +114,33 @@ def parse_numeric_value(raw_value: str) -> tuple[Decimal | None, bool]:
     return (-value if negative else value), False
 
 
+
+
 def identify_metric(label: str) -> str | None:
-    """Identify a standardized KPI from a financial statement label."""
-    normalized = re.sub(r"\s+", " ", label.lower()).strip()
+    """Identify supported KPIs using conservative OCR label normalization."""
+    normalized = re.sub(r"<br\s*/?>", " ", label, flags=re.IGNORECASE)
+    normalized = normalized.replace("**", "").replace("`", "")
+    normalized = re.sub(r"\s+", " ", normalized.lower()).strip()
     normalized = normalized.rstrip(":.")
+
+    # Remove leading non-letter OCR artifacts.
+    normalized = re.sub(r"^[^a-z]+", "", normalized)
+
+    # Repair known split-word OCR patterns.
+    normalized = normalized.replace("y ear", "year")
+    normalized = normalized.replace("equ ity", "equity")
+
+    # Remove trailing OCR replacement characters.
+    normalized = re.sub(r"[\ufffd ]+$", "", normalized).strip()
 
     for metric_key, aliases in METRIC_ALIASES.items():
         if normalized in aliases:
+            return metric_key
+
+        # Handle one isolated leading OCR character.
+        without_ocr_prefix = re.sub(r"^[a-z]\s+", "", normalized)
+
+        if without_ocr_prefix in aliases:
             return metric_key
 
     return None
