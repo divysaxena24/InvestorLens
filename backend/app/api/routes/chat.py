@@ -23,6 +23,9 @@ from app.schemas.conversation import (
 )
 from app.schemas.message import MessageCreate, MessageResponse
 from app.services.chat_service import answer_financial_question
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
@@ -125,7 +128,7 @@ def send_message(
             document_id=str(conversation.document_id),
         )
     except Exception as exc:
-        # The user's question has already been committed.
+        logger.exception("Financial answer generation failed")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Unable to generate an answer right now. Your question was saved.",
