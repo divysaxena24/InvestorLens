@@ -23,7 +23,7 @@ def generate_completion(
     system_prompt: str,
     user_prompt: str,
     temperature: float = 0.2,
-    max_tokens: int = 2000,
+    max_tokens: int = 6000,
 ) -> str:
     """Generate a response using the configured Groq model."""
 
@@ -37,9 +37,26 @@ def generate_completion(
         ],
         temperature=temperature,
         max_completion_tokens=max_tokens,
+	reasoning_effort="low",
     )
 
-    content = completion.choices[0].message.content
+    choice = completion.choices[0]
+    message = choice.message
+
+    print("GROQ DIAGNOSTICS:")
+    print("Finish reason:", choice.finish_reason)
+    print(
+        "Completion tokens:",
+        completion.usage.completion_tokens if completion.usage else None,
+    )
+    print(
+        "Reasoning length:",
+        len(getattr(message, "reasoning", "") or ""),
+    )
+    print("Content present:", bool(message.content))
+    print("Refusal present:", bool(getattr(message, "refusal", None)))
+
+    content = message.content
 
     if not content or not content.strip():
         raise RuntimeError("Groq returned an empty response")
