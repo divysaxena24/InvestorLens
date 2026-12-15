@@ -1,10 +1,10 @@
 
 from decimal import Decimal
-import re
 
 from app.services.financial_engine import (
     FinancialInput,
     calculate_ratio,
+    calculate_standard_ratios,
     calculate_yoy_growth,
     detect_anomalies,
 )
@@ -379,3 +379,111 @@ def test_anomaly_ignores_duplicate_fiscal_periods():
         item.anomaly_type == "unusual_yoy_change"
         for item in anomalies
     )
+
+
+
+def test_calculate_standard_ratios():
+    results = calculate_standard_ratios(
+        [
+            make_kpi("profit_after_tax", "100"),
+            make_kpi("revenue_from_operations", "500"),
+            make_kpi("total_expenses", "300"),
+            make_kpi("total_borrowings", "200"),
+            make_kpi("total_assets", "1000"),
+            make_kpi("operating_profit", "150"),
+        ]
+    )
+
+    results_by_key = {
+        result.metric_key: result
+        for result in results
+    }
+
+    assert len(results) == 4
+
+    assert results_by_key["net_profit_margin"].value == Decimal(20)
+    assert results_by_key["expense_to_revenue_ratio"].value == Decimal(60)
+    assert results_by_key["borrowings_to_assets_ratio"].value == Decimal(20)
+    assert results_by_key["operating_profit_margin"].value == Decimal(30)
+
+    assert all(
+        result.status == "calculated"
+        for result in results
+    )
+
+
+def test_standard_ratios_reject_manual_review_values():
+    results = calculate_standard_ratios(
+        [
+            make_kpi("profit_after_tax", "100"),
+            make_kpi(
+                "revenue_from_operations",
+                "500",
+                review=True,
+            ),
+            make_kpi("total_expenses", "300"),
+            make_kpi("total_borrowings", "200"),
+            make_kpi("total_assets", "1000"),
+            make_kpi("operating_profit", "150"),
+        ]
+    )
+
+    results_by_key = {
+        result.metric_key: result
+        for result in results
+    }
+
+    assert (
+        results_by_key["net_profit_margin"].status
+        == "manual_review_required"
+    )
+
+    assert (
+        results_by_key["expense_to_revenue_ratio"].status
+        == "manual_review_required"
+    )
+
+    assert results_by_key["borrowings_to_assets_ratio"].status == "calculated"
+    assert results_by_key["operating_profit_margin"].status == "manual_review_required"
+
+
+
+def test_standard_ratios_separate_periods_and_reporting_bases():
+    items = [
+        make_kpi("profit_after_tax", "20", "FY2024", "consolidated"),
+        make_kpi("revenue_from_operations", "100", "FY2024", "consolidated"),
+        make_kpi("profit_after_tax", "30", "FY2025", "consolidated"),
+        make_kpi("revenue_from_operations", "200", "FY2025", "consolidated"),
+        make_kpi("profit_after_tax", "10", "FY2024", "standalone"),
+        make_kpi("revenue_from_operations", "50", "FY2024", "standalone"),
+    ]
+
+    results = calculate_standard_ratios(items)
+
+    margins = {
+        (result.fiscal_period, result.reporting_basis): result.value
+        for result in results
+        if result.metric_key == "net_profit_margin"
+    }
+
+    assert margins[("FY2024", "consolidated")] == Decimal("20")
+    assert margins[("FY2025", "consolidated")] == Decimal("15")
+    assert margins[("FY2024", "standalone")] == Decimal("20")
+
+
+
+def test_anomaly_ignores_non_consecutive_fiscal_years():
+    items = [
+        make_kpi("revenue_from_operations", "100", "FY2022"),
+        make_kpi("revenue_from_operations", "500", "FY2024"),
+    ]
+
+    anomalies = detect_anomalies(items, yoy_threshold=Decimal("30"))
+
+    unusual_changes = [
+        anomaly
+        for anomaly in anomalies
+        if anomaly.anomaly_type == "unusual_yoy_change"
+    ]
+
+    assert unusual_changes == []
