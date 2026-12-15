@@ -35,4 +35,7 @@ jobs:
         run: uv run ruff check .
 
       - name: Run tests
+        env:
+          CLERK_ISSUER: https://ci.example.clerk.accounts.dev
+          GROQ_API_KEY: gsk_ci_placeholder
         run: uv run pytest -q
