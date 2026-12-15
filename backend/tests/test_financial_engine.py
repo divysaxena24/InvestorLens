@@ -321,3 +321,61 @@ def test_yoy_rejects_non_consecutive_periods():
 
     assert result.value is None
     assert result.status == "non_consecutive_periods"
+
+
+def test_ratio_rejects_unknown_currency():
+    result = calculate_ratio(
+        [
+            make_kpi("profit_after_tax", "100", currency=None),
+            make_kpi("revenue_from_operations", "500", currency=None),
+        ],
+        "profit_after_tax",
+        "revenue_from_operations",
+        "net_profit_margin",
+        percentage=True,
+    )
+
+    assert result.value is None
+    assert result.status == "unknown_currency"
+
+
+def test_ratio_rejects_unknown_unit():
+    result = calculate_ratio(
+        [
+            make_kpi("profit_after_tax", "100", unit=None),
+            make_kpi("revenue_from_operations", "500", unit=None),
+        ],
+        "profit_after_tax",
+        "revenue_from_operations",
+        "net_profit_margin",
+        percentage=True,
+    )
+
+    assert result.value is None
+    assert result.status == "unknown_unit"
+
+def test_anomaly_ignores_duplicate_fiscal_periods():
+    anomalies = detect_anomalies(
+        [
+            make_kpi(
+                "revenue_from_operations",
+                "100",
+                period="FY2024",
+            ),
+            make_kpi(
+                "revenue_from_operations",
+                "200",
+                period="FY2025",
+            ),
+            make_kpi(
+                "revenue_from_operations",
+                "300",
+                period="FY2025",
+            ),
+        ]
+    )
+
+    assert not any(
+        item.anomaly_type == "unusual_yoy_change"
+        for item in anomalies
+    )
