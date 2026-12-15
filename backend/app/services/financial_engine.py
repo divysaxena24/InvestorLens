@@ -188,7 +188,10 @@ def calculate_yoy_growth(
         status = "unknown_fiscal_period"
     elif current.fiscal_period == previous.fiscal_period:
         status = "period_mismatch"
-    elif not re.fullmatch(r"FY\d{4}", current.fiscal_period) or not re.fullmatch(r"FY\d{4}", previous.fiscal_period):
+    elif (
+        not re.fullmatch(r"FY\d{4}", current.fiscal_period)
+        or not re.fullmatch(r"FY\d{4}", previous.fiscal_period)
+    ):
         status = "invalid_period"
     elif (
         int(current.fiscal_period[2:])
@@ -357,21 +360,21 @@ def detect_anomalies(
             key=lambda item: item.fiscal_period or "",
         )
 
-       for previous, current in pairwise(ordered):
-    if not re.fullmatch(r"FY\d{4}", previous.fiscal_period):
-        continue
+        for previous, current in pairwise(ordered):
+            if not re.fullmatch(r"FY\d{4}", previous.fiscal_period):
+                continue
 
-    if not re.fullmatch(r"FY\d{4}", current.fiscal_period):
-        continue
+            if not re.fullmatch(r"FY\d{4}", current.fiscal_period):
+                continue
 
-    previous_year = int(previous.fiscal_period[2:])
-    current_year = int(current.fiscal_period[2:])
+            previous_year = int(previous.fiscal_period[2:])
+            current_year = int(current.fiscal_period[2:])
 
-    if current_year != previous_year + 1:
-        continue
+            if current_year != previous_year + 1:
+                continue
 
-    if previous.value == 0:
-        continue
+            if previous.value == 0:
+                continue
 
             change = (
                 (current.value - previous.value)
@@ -395,7 +398,6 @@ def detect_anomalies(
                 )
 
     return anomalies
-
 
 
 def calculate_standard_ratios(
@@ -432,11 +434,11 @@ def calculate_standard_ratios(
 
     for item in items:
         key = (
-             item.fiscal_period,
-	    item.reporting_basis,
-	    item.currency,
-	    item.unit,
-	)
+            item.fiscal_period,
+            item.reporting_basis,
+            item.currency,
+            item.unit,
+        )
         groups.setdefault(key, []).append(item)
 
     results = []
@@ -468,4 +470,3 @@ def calculate_standard_ratios(
             results.append(result)
 
     return results
-
