@@ -1,9 +1,9 @@
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 from itertools import pairwise
-import re
 
 
 @dataclass(frozen=True)
@@ -188,9 +188,7 @@ def calculate_yoy_growth(
         status = "unknown_fiscal_period"
     elif current.fiscal_period == previous.fiscal_period:
         status = "period_mismatch"
-    elif not re.fullmatch(r"FY\d{4}", current.fiscal_period):
-        status = "invalid_period"
-    elif not re.fullmatch(r"FY\d{4}", previous.fiscal_period):
+    elif not re.fullmatch(r"FY\d{4}", current.fiscal_period) or not re.fullmatch(r"FY\d{4}", previous.fiscal_period):
         status = "invalid_period"
     elif (
         int(current.fiscal_period[2:])
@@ -359,9 +357,21 @@ def detect_anomalies(
             key=lambda item: item.fiscal_period or "",
         )
 
-        for previous, current in pairwise(ordered):
-            if previous.value == 0:
-                continue
+       for previous, current in pairwise(ordered):
+    if not re.fullmatch(r"FY\d{4}", previous.fiscal_period):
+        continue
+
+    if not re.fullmatch(r"FY\d{4}", current.fiscal_period):
+        continue
+
+    previous_year = int(previous.fiscal_period[2:])
+    current_year = int(current.fiscal_period[2:])
+
+    if current_year != previous_year + 1:
+        continue
+
+    if previous.value == 0:
+        continue
 
             change = (
                 (current.value - previous.value)
@@ -385,3 +395,77 @@ def detect_anomalies(
                 )
 
     return anomalies
+
+
+
+def calculate_standard_ratios(
+    items: Iterable[FinancialInput],
+) -> list[CalculationResult]:
+    ratio_definitions = [
+        (
+            "net_profit_margin",
+            "profit_after_tax",
+            "revenue_from_operations",
+            True,
+        ),
+        (
+            "expense_to_revenue_ratio",
+            "total_expenses",
+            "revenue_from_operations",
+            True,
+        ),
+        (
+            "borrowings_to_assets_ratio",
+            "total_borrowings",
+            "total_assets",
+            True,
+        ),
+        (
+            "operating_profit_margin",
+            "operating_profit",
+            "revenue_from_operations",
+            True,
+        ),
+    ]
+
+    groups = {}
+
+    for item in items:
+        key = (
+             item.fiscal_period,
+	    item.reporting_basis,
+	    item.currency,
+	    item.unit,
+	)
+        groups.setdefault(key, []).append(item)
+
+    results = []
+
+    for group in groups.values():
+        for (
+            result_key,
+            numerator_key,
+            denominator_key,
+            percentage,
+        ) in ratio_definitions:
+            relevant_items = [
+                item
+                for item in group
+                if item.metric_key in {
+                    numerator_key,
+                    denominator_key,
+                }
+            ]
+
+            result = calculate_ratio(
+                items=relevant_items,
+                numerator_key=numerator_key,
+                denominator_key=denominator_key,
+                result_key=result_key,
+                percentage=percentage,
+            )
+
+            results.append(result)
+
+    return results
+
