@@ -2,30 +2,31 @@ from decimal import Decimal
 
 import pytest
 
-from app.ingestion.kpi_extractor import parse_numeric_value
-from app.ingestion.kpi_extractor import identify_metric
-from app.ingestion.kpi_extractor import parse_markdown_table_row
-from app.ingestion.kpi_extractor import identify_fiscal_period
-from app.ingestion.kpi_extractor import identify_reporting_basis
-from app.ingestion.kpi_extractor import identify_fiscal_periods
-from app.ingestion.kpi_extractor import identify_currency_and_unit
-from app.ingestion.kpi_extractor import identify_table_period_columns
-from app.ingestion.kpi_extractor import extract_kpi_row
-from app.ingestion.kpi_extractor import combine_table_header_rows
-from app.ingestion.kpi_extractor import identify_reporting_basis_columns
-from app.ingestion.kpi_extractor import map_financial_table_headers
-from app.ingestion.kpi_extractor import extract_financial_kpis
+from app.ingestion.kpi_extractor import (
+    combine_table_header_rows,
+    extract_financial_kpis,
+    extract_kpi_row,
+    identify_currency_and_unit,
+    identify_fiscal_period,
+    identify_fiscal_periods,
+    identify_metric,
+    identify_reporting_basis,
+    identify_reporting_basis_columns,
+    identify_table_period_columns,
+    map_financial_table_headers,
+    parse_markdown_table_row,
+    parse_numeric_value,
+)
 from app.ingestion.models import PageExtraction
-
 
 
 @pytest.mark.parametrize(
     ("raw", "expected", "review"),
     [
-        ("255,324", Decimal("255324"), False),
-        ("1, 93, 955", Decimal("193955"), False),
-        ("2,55,324", Decimal("255324"), False),
-        ("(12,450)", Decimal("-12450"), False),
+        ("255,324", Decimal(255324), False),
+        ("1, 93, 955", Decimal(193955), False),
+        ("2,55,324", Decimal(255324), False),
+        ("(12,450)", Decimal(-12450), False),
         ("125.75", Decimal("125.75"), False),
         ("2,55,32 ", None, True),
         ("N/A", None, True),
@@ -198,8 +199,8 @@ def test_extract_kpi_row_maps_values_to_correct_periods():
     )
 
     assert result["metric_key"] == "total_assets"
-    assert result["values"]["FY2025"]["value"] == Decimal("159629")
-    assert result["values"]["FY2024"]["value"] == Decimal("146449")
+    assert result["values"]["FY2025"]["value"] == Decimal(159629)
+    assert result["values"]["FY2024"]["value"] == Decimal(146449)
 
 
 
@@ -217,8 +218,8 @@ def test_extract_kpi_row_preserves_multiple_reporting_bases():
         {1: "consolidated", 2: "standalone"},
     )
 
-    assert result["values"]["consolidated:FY2025"]["value"] == Decimal("159629")
-    assert result["values"]["standalone:FY2024"]["value"] == Decimal("146449")
+    assert result["values"]["consolidated:FY2025"]["value"] == Decimal(159629)
+    assert result["values"]["standalone:FY2024"]["value"] == Decimal(146449)
 
     assert result["values"]["consolidated:FY2025"]["reporting_basis"] == "consolidated"
     assert result["values"]["standalone:FY2024"]["fiscal_period"] == "FY2024"
@@ -242,7 +243,7 @@ def test_extract_kpi_row_flags_corrupted_value():
     assert result["values"]["FY2025"]["value"] is None
     assert result["values"]["FY2025"]["review_required"] is True
     assert result["values"]["FY2025"]["raw_value"] == "8,3ï¿½2"
-    assert result["values"]["FY2024"]["value"] == Decimal("9016")
+    assert result["values"]["FY2024"]["value"] == Decimal(9016)
 
 
 def test_extract_kpi_row_skips_unknown_metrics():
@@ -387,11 +388,11 @@ def test_extract_tcs_profit_and_loss_statement_rows():
         period_columns,
     )
 
-    assert expenses["values"]["FY2025"]["value"] == Decimal("193955")
-    assert profit_before_tax["values"]["FY2025"]["value"] == Decimal("65331")
+    assert expenses["values"]["FY2025"]["value"] == Decimal(193955)
+    assert profit_before_tax["values"]["FY2025"]["value"] == Decimal(65331)
 
     assert profit_for_year["metric_key"] == "profit_after_tax"
-    assert profit_for_year["values"]["FY2025"]["value"] == Decimal("48797")
+    assert profit_for_year["values"]["FY2025"]["value"] == Decimal(48797)
 
     assert eps["metric_key"] == "earnings_per_share"
     assert eps["values"]["FY2025"]["value"] is None
@@ -515,7 +516,7 @@ def test_extract_financial_kpis_from_consolidated_pnl():
         and item.fiscal_period == "FY2025"
     )
 
-    assert pbt_2025.value == Decimal("65331")
+    assert pbt_2025.value == Decimal(65331)
     assert pbt_2025.reporting_basis == "consolidated"
     assert pbt_2025.source_pdf_page == 180
     assert pbt_2025.source_printed_page == 179
@@ -526,4 +527,4 @@ def test_extract_financial_kpis_from_consolidated_pnl():
         and item.fiscal_period == "FY2025"
     )
 
-    assert expenses_2025.value == Decimal("193955")
+    assert expenses_2025.value == Decimal(193955)
