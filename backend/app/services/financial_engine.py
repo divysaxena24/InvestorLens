@@ -82,6 +82,7 @@ def _validate_inputs(
     return by_metric, None
 
 
+
 def calculate_ratio(
     items: Iterable[FinancialInput],
     numerator_key: str,
@@ -89,54 +90,54 @@ def calculate_ratio(
     result_key: str,
     percentage: bool = False,
 ) -> CalculationResult:
-    records, error = _validate_inputs(items)
+    input_items = list(items)
+    records, error = _validate_inputs(input_items)
+
+    reference = input_items[0] if input_items else None
+
+    metadata_consistent = (
+        reference is not None
+        and all(
+            item.fiscal_period == reference.fiscal_period
+            and item.reporting_basis == reference.reporting_basis
+            for item in input_items
+        )
+    )
+
+    fiscal_period = (
+        reference.fiscal_period if metadata_consistent else None
+    )
+    reporting_basis = (
+        reference.reporting_basis if metadata_consistent else None
+    )
+
+    def failed_result(status: str) -> CalculationResult:
+        return CalculationResult(
+            metric_key=result_key,
+            value=None,
+            formula=f"{numerator_key} / {denominator_key}",
+            inputs={},
+            fiscal_period=fiscal_period,
+            reporting_basis=reporting_basis,
+            currency=None,
+            unit="percent" if percentage else "ratio",
+            status=status,
+        )
 
     if error:
-        return CalculationResult(
-            metric_key=result_key,
-            value=None,
-            formula=f"{numerator_key} / {denominator_key}",
-            inputs={},
-            fiscal_period=None,
-            reporting_basis=None,
-            currency=None,
-            unit=None,
-            status=error,
-        )
+        return failed_result(error)
 
     if numerator_key not in records or denominator_key not in records:
-        return CalculationResult(
-            metric_key=result_key,
-            value=None,
-            formula=f"{numerator_key} / {denominator_key}",
-            inputs={},
-            fiscal_period=None,
-            reporting_basis=None,
-            currency=None,
-            unit=None,
-            status="missing_metric",
-        )
+        return failed_result("missing_metric")
 
     numerator = records[numerator_key].value
     denominator = records[denominator_key].value
 
     if denominator == 0:
-        return CalculationResult(
-            metric_key=result_key,
-            value=None,
-            formula=f"{numerator_key} / {denominator_key}",
-            inputs={},
-            fiscal_period=None,
-            reporting_basis=None,
-            currency=None,
-            unit=None,
-            status="division_by_zero",
-        )
+        return failed_result("division_by_zero")
 
     multiplier = Decimal(100) if percentage else Decimal(1)
     result = (numerator / denominator) * multiplier
-
-    reference = records[numerator_key]
 
     return CalculationResult(
         metric_key=result_key,
@@ -149,8 +150,8 @@ def calculate_ratio(
             numerator_key: numerator,
             denominator_key: denominator,
         },
-        fiscal_period=reference.fiscal_period,
-        reporting_basis=reference.reporting_basis,
+        fiscal_period=fiscal_period,
+        reporting_basis=reporting_basis,
         currency=None,
         unit="percent" if percentage else "ratio",
         status="calculated",
@@ -303,13 +304,12 @@ def detect_anomalies(
                 )
             )
 
+    # Group all records, including missing and manual-review records.
     grouped = {}
 
     for item in records:
         if (
-            item.value is not None
-            and not item.review_required
-            and item.fiscal_period is not None
+            item.fiscal_period is not None
             and item.reporting_basis is not None
         ):
             key = (
@@ -351,11 +351,16 @@ def detect_anomalies(
                 )
             )
 
+        # Only reliable, non-duplicate records participate in YoY checks.
         ordered = sorted(
             [
                 item
                 for item in group
-                if item.fiscal_period not in duplicate_periods
+                if (
+                    item.value is not None
+                    and not item.review_required
+                    and item.fiscal_period not in duplicate_periods
+                )
             ],
             key=lambda item: item.fiscal_period or "",
         )
@@ -374,6 +379,9 @@ def detect_anomalies(
                 continue
 
             if previous.value == 0:
+                continue
+
+            if previous.value < 0 or current.value < 0:
                 continue
 
             change = (
