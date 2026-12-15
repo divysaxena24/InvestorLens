@@ -10,7 +10,13 @@ from app.core.deps import get_current_user
 from app.db.database import get_db
 from app.models.financial_kpi import FinancialKPI
 from app.models.user import User
-from app.schemas.financial_kpi import FinancialKPIResponse
+from app.schemas.financial_kpi import (
+    FinancialAnalysisResponse,
+    FinancialKPIResponse,
+)
+from app.services.financial_analysis_service import (
+    analyze_document_financials,
+)
 
 router = APIRouter(prefix="/documents", tags=["Financial KPIs"])
 
@@ -43,3 +49,23 @@ def get_document_kpis(
     )
 
     return list(db.scalars(statement).all())
+
+
+@router.get(
+    "/{document_id}/analysis",
+    response_model=FinancialAnalysisResponse,
+)
+def get_document_financial_analysis(
+    document_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    document = get_owned_document(document_id, current_user, db)
+
+    if document.status != "processed":
+        raise HTTPException(
+            status_code=409,
+            detail="Document processing is not complete",
+        )
+
+    return analyze_document_financials(document_id, db)
