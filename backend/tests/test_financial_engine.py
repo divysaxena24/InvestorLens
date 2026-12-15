@@ -354,30 +354,27 @@ def test_ratio_rejects_unknown_unit():
     assert result.value is None
     assert result.status == "unknown_unit"
 
-def test_anomaly_ignores_duplicate_fiscal_periods():
-    anomalies = detect_anomalies(
-        [
-            make_kpi(
-                "revenue_from_operations",
-                "100",
-                period="FY2024",
-            ),
-            make_kpi(
-                "revenue_from_operations",
-                "200",
-                period="FY2025",
-            ),
-            make_kpi(
-                "revenue_from_operations",
-                "300",
-                period="FY2025",
-            ),
-        ]
-    )
 
-    assert not any(
-        item.anomaly_type == "unusual_yoy_change"
-        for item in anomalies
+def test_anomaly_detects_duplicate_periods_with_unreliable_records():
+    items = [
+        make_kpi("profit_before_tax", "100", review=True),
+        make_kpi("profit_before_tax", "105", review=True),
+        make_kpi("revenue_from_operations", None, review=True),
+        make_kpi("revenue_from_operations", "200", review=True),
+    ]
+
+    anomalies = detect_anomalies(items)
+
+    duplicate_anomalies = [
+        anomaly
+        for anomaly in anomalies
+        if anomaly.anomaly_type == "ambiguous_duplicate_period"
+    ]
+
+    assert len(duplicate_anomalies) == 2
+    assert all(
+        anomaly.fiscal_period == "FY2025"
+        for anomaly in duplicate_anomalies
     )
 
 
@@ -487,3 +484,56 @@ def test_anomaly_ignores_non_consecutive_fiscal_years():
     ]
 
     assert unusual_changes == []
+
+
+
+
+def test_ratio_preserves_metadata_when_value_is_missing():
+    result = calculate_ratio(
+        items=[
+            make_kpi("profit_after_tax", None, period="FY2025"),
+            make_kpi("revenue_from_operations", "1000", period="FY2025"),
+        ],
+        numerator_key="profit_after_tax",
+        denominator_key="revenue_from_operations",
+        result_key="net_profit_margin",
+        percentage=True,
+    )
+
+    assert result.status == "missing_values"
+    assert result.fiscal_period == "FY2025"
+    assert result.reporting_basis == "consolidated"
+
+
+def test_ratio_preserves_metadata_when_manual_review_required():
+    result = calculate_ratio(
+        items=[
+            make_kpi("profit_after_tax", "100", review=True),
+            make_kpi("revenue_from_operations", "1000"),
+        ],
+        numerator_key="profit_after_tax",
+        denominator_key="revenue_from_operations",
+        result_key="net_profit_margin",
+        percentage=True,
+    )
+
+    assert result.status == "manual_review_required"
+    assert result.fiscal_period == "FY2025"
+    assert result.reporting_basis == "consolidated"
+
+
+def test_ratio_preserves_metadata_on_division_by_zero():
+    result = calculate_ratio(
+        items=[
+            make_kpi("profit_after_tax", "100"),
+            make_kpi("revenue_from_operations", "0"),
+        ],
+        numerator_key="profit_after_tax",
+        denominator_key="revenue_from_operations",
+        result_key="net_profit_margin",
+        percentage=True,
+    )
+
+    assert result.status == "division_by_zero"
+    assert result.fiscal_period == "FY2025"
+    assert result.reporting_basis == "consolidated"
