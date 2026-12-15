@@ -147,7 +147,7 @@ def test_process_document_success(
     kpi_result = KPIExtractionResult(
         metric_key="revenue_from_operations",
         metric_label="Revenue from operations",
-        value=Decimal("255324"),
+        value=Decimal(255324),
         raw_value="255324",
         currency="INR",
         unit="crore",
@@ -253,7 +253,7 @@ def test_process_document_success(
 
     assert persisted_kpi.metric_key == "revenue_from_operations"
     assert persisted_kpi.metric_label == "Revenue from operations"
-    assert persisted_kpi.value == Decimal("255324")
+    assert persisted_kpi.value == Decimal(255324)
     assert persisted_kpi.raw_value == "255324"
     assert persisted_kpi.currency == "INR"
     assert persisted_kpi.unit == "crore"
