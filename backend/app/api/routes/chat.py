@@ -1,6 +1,7 @@
 
 """Conversation and financial chat API routes."""
 
+import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -23,7 +24,6 @@ from app.schemas.conversation import (
 )
 from app.schemas.message import MessageCreate, MessageResponse
 from app.services.chat_service import answer_financial_question
-import logging
 
 logger = logging.getLogger(__name__)
 
