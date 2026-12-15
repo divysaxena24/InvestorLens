@@ -47,6 +47,12 @@ def _validate_inputs(
     if any(item.reporting_basis is None for item in records):
         return None, "unknown_reporting_basis"
 
+    if any(item.currency is None for item in records):
+        return None, "unknown_currency"
+
+    if any(item.unit is None for item in records):
+        return None, "unknown_unit"
+
     if any(item.fiscal_period is None for item in records):
         return None, "unknown_fiscal_period"
 
@@ -145,8 +151,8 @@ def calculate_ratio(
         },
         fiscal_period=reference.fiscal_period,
         reporting_basis=reference.reporting_basis,
-        currency=reference.currency,
-        unit="percent" if percentage else None,
+        currency=None,
+        unit="percent" if percentage else "ratio",
         status="calculated",
     )
 
@@ -157,7 +163,7 @@ def calculate_yoy_growth(
 ) -> CalculationResult:
     result_key = f"{current.metric_key}_yoy_growth"
 
-        if current.metric_key != previous.metric_key:
+    if current.metric_key != previous.metric_key:
         status = "metric_mismatch"
     elif current.value is None or previous.value is None:
         status = "missing_values"
@@ -186,7 +192,10 @@ def calculate_yoy_growth(
         status = "invalid_period"
     elif not re.fullmatch(r"FY\d{4}", previous.fiscal_period):
         status = "invalid_period"
-    elif int(current.fiscal_period[2:]) != int(previous.fiscal_period[2:]) + 1:
+    elif (
+        int(current.fiscal_period[2:])
+        != int(previous.fiscal_period[2:]) + 1
+    ):
         status = "non_consecutive_periods"
     elif previous.value == 0:
         status = "division_by_zero"
@@ -227,7 +236,6 @@ def calculate_yoy_growth(
         unit="percent",
         status="calculated",
     )
-
 
 
 @dataclass(frozen=True)
@@ -312,8 +320,42 @@ def detect_anomalies(
             grouped.setdefault(key, []).append(item)
 
     for group in grouped.values():
+        period_counts = {}
+
+        for item in group:
+            period_counts[item.fiscal_period] = (
+                period_counts.get(item.fiscal_period, 0) + 1
+            )
+
+        duplicate_periods = {
+            period
+            for period, count in period_counts.items()
+            if count > 1
+        }
+
+        for period in duplicate_periods:
+            anomalies.append(
+                Anomaly(
+                    metric_key=group[0].metric_key,
+                    fiscal_period=period,
+                    reporting_basis=group[0].reporting_basis,
+                    value=None,
+                    anomaly_type="ambiguous_duplicate_period",
+                    severity="warning",
+                    message=(
+                        "Multiple KPI records exist for this fiscal "
+                        "period. Verify reporting sources before "
+                        "calculating year-over-year changes."
+                    ),
+                )
+            )
+
         ordered = sorted(
-            group,
+            [
+                item
+                for item in group
+                if item.fiscal_period not in duplicate_periods
+            ],
             key=lambda item: item.fiscal_period or "",
         )
 
