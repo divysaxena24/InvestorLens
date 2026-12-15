@@ -26,3 +26,33 @@ class FinancialKPIResponse(BaseModel):
     extraction_method: str
     review_required: bool
     created_at: datetime
+
+
+class CalculationResultResponse(BaseModel):
+    metric_key: str
+    value: Decimal | None = None
+    formula: str
+    inputs: dict[str, Decimal]
+    fiscal_period: str | None = None
+    reporting_basis: str | None = None
+    currency: str | None = None
+    unit: str | None = None
+    status: str
+
+
+class AnomalyResponse(BaseModel):
+    metric_key: str
+    fiscal_period: str | None = None
+    reporting_basis: str | None = None
+    value: Decimal | None = None
+    anomaly_type: str
+    severity: str
+    message: str
+
+
+class FinancialAnalysisResponse(BaseModel):
+    document_id: UUID
+    kpi_count: int
+    ratios: list[CalculationResultResponse]
+    yoy_growth: list[CalculationResultResponse]
+    anomalies: list[AnomalyResponse]
