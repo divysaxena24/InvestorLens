@@ -3,8 +3,8 @@ from logging.config import fileConfig
 
 from alembic import context
 
-from app.db.database import Base, DATABASE_URL, engine
 import app.models  # noqa: F401 - registers all SQLAlchemy models
+from app.db.database import DATABASE_URL, Base, engine
 
 config = context.config
 
