@@ -38,4 +38,5 @@ jobs:
         env:
           CLERK_ISSUER: https://ci.example.clerk.accounts.dev
           GROQ_API_KEY: gsk_ci_placeholder
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/investorlens_test
         run: uv run pytest -q
