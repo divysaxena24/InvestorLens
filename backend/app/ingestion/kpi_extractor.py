@@ -6,7 +6,6 @@ from decimal import Decimal, InvalidOperation
 
 from app.ingestion.models import PageExtraction
 
-
 METRIC_ALIASES: dict[str, tuple[str, ...]] = {
     "revenue_from_operations": (
         "revenue from operations",
