@@ -466,9 +466,9 @@ def test_standard_ratios_separate_periods_and_reporting_bases():
         if result.metric_key == "net_profit_margin"
     }
 
-    assert margins[("FY2024", "consolidated")] == Decimal("20")
-    assert margins[("FY2025", "consolidated")] == Decimal("15")
-    assert margins[("FY2024", "standalone")] == Decimal("20")
+    assert margins[("FY2024", "consolidated")] == Decimal(20)
+    assert margins[("FY2025", "consolidated")] == Decimal(15)
+    assert margins[("FY2024", "standalone")] == Decimal(20)
 
 
 
@@ -478,7 +478,7 @@ def test_anomaly_ignores_non_consecutive_fiscal_years():
         make_kpi("revenue_from_operations", "500", "FY2024"),
     ]
 
-    anomalies = detect_anomalies(items, yoy_threshold=Decimal("30"))
+    anomalies = detect_anomalies(items, yoy_threshold=Decimal(30))
 
     unusual_changes = [
         anomaly
