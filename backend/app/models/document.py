@@ -2,7 +2,6 @@
 import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
-from app.models.financial_kpi import FinancialKPI
 
 from sqlalchemy import (
     BigInteger,
@@ -15,6 +14,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
+from app.models.financial_kpi import FinancialKPI
 
 if TYPE_CHECKING:
     from app.models.conversation import Conversation
