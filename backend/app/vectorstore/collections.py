@@ -1,4 +1,3 @@
-
 from qdrant_client import QdrantClient, models
 
 from app.core.config import settings
@@ -10,10 +9,7 @@ VECTOR_SIZE = 384
 def create_collection(client: QdrantClient) -> None:
     """Create the collection if missing; otherwise validate its configuration."""
 
-    existing = {
-        collection.name
-        for collection in client.get_collections().collections
-    }
+    existing = {collection.name for collection in client.get_collections().collections}
 
     if COLLECTION_NAME not in existing:
         client.create_collection(
@@ -30,9 +26,7 @@ def create_collection(client: QdrantClient) -> None:
     vector_config = info.config.params.vectors
 
     if not isinstance(vector_config, models.VectorParams):
-        raise TypeError(
-            "Expected a single unnamed vector configuration."
-        )
+        raise TypeError("Expected a single unnamed vector configuration.")
 
     if vector_config.size != VECTOR_SIZE:
         raise ValueError(
