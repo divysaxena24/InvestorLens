@@ -40,11 +40,17 @@ def compare_pages(pdf_path: Path, pages: list[int], output_dir: Path):
         comp = pipeline.compare_page(nat, ocr)
 
         print("\n" + "=" * 70)
-        print(f"PAGE COMPARISON: PDF Page {nat.pdf_page} (Printed Page {nat.printed_page or 'Unknown'})")
+        print(
+            f"PAGE COMPARISON: PDF Page {nat.pdf_page} (Printed Page {nat.printed_page or 'Unknown'})"
+        )
         print("=" * 70)
         print(f"Section: {nat.section or 'Unknown'}")
-        print(f"Native characters: {nat.character_count} | Quality flags: {nat.quality_flags}")
-        print(f"OCR characters:    {ocr.character_count} | Quality flags: {ocr.quality_flags}")
+        print(
+            f"Native characters: {nat.character_count} | Quality flags: {nat.quality_flags}"
+        )
+        print(
+            f"OCR characters:    {ocr.character_count} | Quality flags: {ocr.quality_flags}"
+        )
         print(f"Similarity ratio:  {comp.similarity_ratio:.2%}")
         print(f"Review required:   {comp.review_required}")
         print("Discrepancies / Notes:")
@@ -58,7 +64,9 @@ def compare_pages(pdf_path: Path, pages: list[int], output_dir: Path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Selective OCR Evaluation and Comparison")
+    parser = argparse.ArgumentParser(
+        description="Selective OCR Evaluation and Comparison"
+    )
     parser.add_argument(
         "--pdf",
         type=Path,
