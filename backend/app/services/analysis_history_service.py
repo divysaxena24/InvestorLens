@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -128,11 +129,25 @@ def _serialize_calculation(
             except ValueError:
                 pass
 
-        data["source_kpis"] = _matching_kpis(
-            kpis,
-            [base_metric],
-            reporting_basis=result.reporting_basis,
-        )
+        source_periods = [
+            period
+            for period in (current_period, previous_period)
+            if period is not None
+        ]
+
+        data["source_kpis"] = [
+            _serialize_kpi(kpi)
+            for kpi in kpis
+            if (
+                kpi.metric_key == base_metric
+                and kpi.fiscal_period in source_periods
+                and (
+                    result.reporting_basis is None
+                    or kpi.reporting_basis == result.reporting_basis
+                )
+            )
+        ]
+
         data["source_periods"] = {
             "current": current_period,
             "previous": previous_period,
