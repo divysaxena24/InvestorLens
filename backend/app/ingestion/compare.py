@@ -68,7 +68,10 @@ def compare_extractions(
         review_required = True
 
     # Check if native had greek character corruptions that OCR may have resolved
-    if any("SUSPICIOUS_GREEK" in f or "UNICODE_REPLACEMENT" in f for f in native.quality_flags):
+    if any(
+        "SUSPICIOUS_GREEK" in f or "UNICODE_REPLACEMENT" in f
+        for f in native.quality_flags
+    ):
         notes.append("Native extraction had character/font corruptions flagged.")
 
     return PageComparison(
@@ -80,4 +83,3 @@ def compare_extractions(
         review_required=review_required,
         notes=notes,
     )
-
