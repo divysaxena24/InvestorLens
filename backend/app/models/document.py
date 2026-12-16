@@ -17,10 +17,9 @@ from app.db.database import Base
 from app.models.financial_kpi import FinancialKPI
 
 if TYPE_CHECKING:
+    from app.models.analysis_run import AnalysisRun
     from app.models.conversation import Conversation
     from app.models.user import User
-    if TYPE_CHECKING:
-	    from app.models.analysis_run import AnalysisRun
 
 class Document(Base):
     __tablename__ = "documents"
