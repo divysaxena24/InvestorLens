@@ -13,6 +13,7 @@ from app.main import app
 
 # Register all models so SQLAlchemy can resolve every relationship
 # and foreign key before creating the test schema.
+from app.models.analysis_run import AnalysisRun  # noqa: F401
 from app.models.conversation import Conversation  # noqa: F401
 from app.models.document import Document  # noqa: F401
 from app.models.financial_kpi import FinancialKPI  # noqa: F401
