@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pymupdf4llm
@@ -10,18 +9,12 @@ OUTPUT_PATH = BASE_DIR / "data" / "processed" / "ocr_page_300.md"
 
 # PDF page 300; page indices are zero-based.
 pages = pymupdf4llm.to_markdown(
-    str(PDF_PATH),
-    pages=[299],
-    page_chunks=True,
-    force_ocr=True
+    str(PDF_PATH), pages=[299], page_chunks=True, force_ocr=True
 )
 
 page = pages[0]
 
-OUTPUT_PATH.write_text(
-    page["text"],
-    encoding="utf-8"
-)
+OUTPUT_PATH.write_text(page["text"], encoding="utf-8")
 
 print("OCR test completed")
 print("Page:", page["metadata"]["page_number"])
