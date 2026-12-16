@@ -1,4 +1,3 @@
-
 """Secure retrieval and deletion of document chunks from Qdrant."""
 
 from collections.abc import Sequence
@@ -56,9 +55,7 @@ def search_document_chunks(
     vector = np.asarray(query_vector, dtype=np.float32)
 
     if vector.ndim != 1 or vector.shape[0] != VECTOR_SIZE:
-        raise ValueError(
-            f"Query vector must contain exactly {VECTOR_SIZE} dimensions"
-        )
+        raise ValueError(f"Query vector must contain exactly {VECTOR_SIZE} dimensions")
 
     if not np.all(np.isfinite(vector)):
         raise ValueError("Query vector contains non-finite values")
