@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from app.services.financial_engine import (
@@ -212,36 +211,21 @@ def test_yoy_rejects_manual_review_value():
 
 
 def test_anomaly_detects_missing_value():
-    anomalies = detect_anomalies(
-        [make_kpi("revenue_from_operations", None)]
-    )
+    anomalies = detect_anomalies([make_kpi("revenue_from_operations", None)])
 
-    assert any(
-        item.anomaly_type == "missing_value"
-        for item in anomalies
-    )
+    assert any(item.anomaly_type == "missing_value" for item in anomalies)
 
 
 def test_anomaly_detects_manual_review():
-    anomalies = detect_anomalies(
-        [make_kpi("profit_after_tax", "100", review=True)]
-    )
+    anomalies = detect_anomalies([make_kpi("profit_after_tax", "100", review=True)])
 
-    assert any(
-        item.anomaly_type == "requires_manual_review"
-        for item in anomalies
-    )
+    assert any(item.anomaly_type == "requires_manual_review" for item in anomalies)
 
 
 def test_anomaly_detects_unexpected_negative_value():
-    anomalies = detect_anomalies(
-        [make_kpi("total_assets", "-100")]
-    )
+    anomalies = detect_anomalies([make_kpi("total_assets", "-100")])
 
-    assert any(
-        item.anomaly_type == "unexpected_negative_value"
-        for item in anomalies
-    )
+    assert any(item.anomaly_type == "unexpected_negative_value" for item in anomalies)
 
 
 def test_anomaly_detects_large_yoy_change():
@@ -260,10 +244,7 @@ def test_anomaly_detects_large_yoy_change():
         ]
     )
 
-    assert any(
-        item.anomaly_type == "unusual_yoy_change"
-        for item in anomalies
-    )
+    assert any(item.anomaly_type == "unusual_yoy_change" for item in anomalies)
 
 
 def test_anomaly_ignores_normal_yoy_change():
@@ -282,10 +263,7 @@ def test_anomaly_ignores_normal_yoy_change():
         ]
     )
 
-    assert not any(
-        item.anomaly_type == "unusual_yoy_change"
-        for item in anomalies
-    )
+    assert not any(item.anomaly_type == "unusual_yoy_change" for item in anomalies)
 
 
 def test_yoy_rejects_negative_values():
@@ -304,6 +282,7 @@ def test_yoy_rejects_negative_values():
 
     assert result.value is None
     assert result.status == "negative_value_requires_interpretation"
+
 
 def test_yoy_rejects_non_consecutive_periods():
     current = make_kpi(
@@ -372,11 +351,7 @@ def test_anomaly_detects_duplicate_periods_with_unreliable_records():
     ]
 
     assert len(duplicate_anomalies) == 2
-    assert all(
-        anomaly.fiscal_period == "FY2025"
-        for anomaly in duplicate_anomalies
-    )
-
+    assert all(anomaly.fiscal_period == "FY2025" for anomaly in duplicate_anomalies)
 
 
 def test_calculate_standard_ratios():
@@ -391,10 +366,7 @@ def test_calculate_standard_ratios():
         ]
     )
 
-    results_by_key = {
-        result.metric_key: result
-        for result in results
-    }
+    results_by_key = {result.metric_key: result for result in results}
 
     assert len(results) == 4
 
@@ -403,10 +375,7 @@ def test_calculate_standard_ratios():
     assert results_by_key["borrowings_to_assets_ratio"].value == Decimal(20)
     assert results_by_key["operating_profit_margin"].value == Decimal(30)
 
-    assert all(
-        result.status == "calculated"
-        for result in results
-    )
+    assert all(result.status == "calculated" for result in results)
 
 
 def test_standard_ratios_reject_manual_review_values():
@@ -425,24 +394,14 @@ def test_standard_ratios_reject_manual_review_values():
         ]
     )
 
-    results_by_key = {
-        result.metric_key: result
-        for result in results
-    }
+    results_by_key = {result.metric_key: result for result in results}
 
-    assert (
-        results_by_key["net_profit_margin"].status
-        == "manual_review_required"
-    )
+    assert results_by_key["net_profit_margin"].status == "manual_review_required"
 
-    assert (
-        results_by_key["expense_to_revenue_ratio"].status
-        == "manual_review_required"
-    )
+    assert results_by_key["expense_to_revenue_ratio"].status == "manual_review_required"
 
     assert results_by_key["borrowings_to_assets_ratio"].status == "calculated"
     assert results_by_key["operating_profit_margin"].status == "manual_review_required"
-
 
 
 def test_standard_ratios_separate_periods_and_reporting_bases():
@@ -468,7 +427,6 @@ def test_standard_ratios_separate_periods_and_reporting_bases():
     assert margins[("FY2024", "standalone")] == Decimal(20)
 
 
-
 def test_anomaly_ignores_non_consecutive_fiscal_years():
     items = [
         make_kpi("revenue_from_operations", "100", "FY2022"),
@@ -478,14 +436,10 @@ def test_anomaly_ignores_non_consecutive_fiscal_years():
     anomalies = detect_anomalies(items, yoy_threshold=Decimal(30))
 
     unusual_changes = [
-        anomaly
-        for anomaly in anomalies
-        if anomaly.anomaly_type == "unusual_yoy_change"
+        anomaly for anomaly in anomalies if anomaly.anomaly_type == "unusual_yoy_change"
     ]
 
     assert unusual_changes == []
-
-
 
 
 def test_ratio_preserves_metadata_when_value_is_missing():
