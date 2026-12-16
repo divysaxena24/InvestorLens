@@ -76,7 +76,9 @@ class ExtractionQualityChecker:
             review_required = True
 
         # 3. Encoding corruption check
-        found_corruptions = [corrupt for corrupt in self.ENCODING_CORRUPTIONS if corrupt in text]
+        found_corruptions = [
+            corrupt for corrupt in self.ENCODING_CORRUPTIONS if corrupt in text
+        ]
         if found_corruptions:
             flags.append(f"ENCODING_CORRUPTION({','.join(found_corruptions[:3])})")
             review_required = True
@@ -86,7 +88,9 @@ class ExtractionQualityChecker:
         if greek_matches:
             # Note down unique greek characters
             unique_chars = sorted(set(greek_matches))
-            flags.append(f"SUSPICIOUS_GREEK_CHARS({len(greek_matches)}:[{','.join(unique_chars)}])")
+            flags.append(
+                f"SUSPICIOUS_GREEK_CHARS({len(greek_matches)}:[{','.join(unique_chars)}])"
+            )
             # Greek characters replacing characters in headings or numbers warrants manual review
             review_required = True
 
@@ -149,4 +153,3 @@ class ExtractionQualityChecker:
                     return f"MALFORMED_TABLE(table_{b_idx + 1}_mismatch_{first_cols}_vs_{mismatched[0]})"
 
         return None
-
