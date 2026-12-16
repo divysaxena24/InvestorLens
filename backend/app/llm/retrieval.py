@@ -1,4 +1,3 @@
-
 """Orchestrate query embedding and secure Qdrant evidence retrieval."""
 
 import re
@@ -22,22 +21,61 @@ class RetrievalResult:
 
 
 STOP_WORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from",
-    "in", "is", "it", "of", "on", "or", "the", "to", "was", "were",
-    "what", "when", "where", "which", "who", "with",
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "for",
+    "from",
+    "in",
+    "is",
+    "it",
+    "of",
+    "on",
+    "or",
+    "the",
+    "to",
+    "was",
+    "were",
+    "what",
+    "when",
+    "where",
+    "which",
+    "who",
+    "with",
 }
 
 TOKEN_PATTERN = re.compile(r"[a-z]+|\d+(?:\.\d+)?", re.IGNORECASE)
 
 AMOUNT_TERMS = {
-    "amount", "value", "revenue", "income", "profit", "sales",
-    "turnover", "expense", "assets", "liabilities", "cash",
-    "debt", "capital", "earnings",
+    "amount",
+    "value",
+    "revenue",
+    "income",
+    "profit",
+    "sales",
+    "turnover",
+    "expense",
+    "assets",
+    "liabilities",
+    "cash",
+    "debt",
+    "capital",
+    "earnings",
 }
 
 PERCENTAGE_TERMS = {
-    "percentage", "percent", "growth", "margin", "rate",
-    "yield", "return",
+    "percentage",
+    "percent",
+    "growth",
+    "margin",
+    "rate",
+    "yield",
+    "return",
 }
 
 RATIO_TERMS = {"ratio", "multiple", "times"}
@@ -47,13 +85,9 @@ AMOUNT_UNIT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-NUMBER_PATTERN = re.compile(
-    r"\d[\d,\s]*(?:\.\s*\d+)?"
-)
+NUMBER_PATTERN = re.compile(r"\d[\d,\s]*(?:\.\s*\d+)?")
 
-PERCENT_PATTERN = re.compile(
-    r"\d[\d.\s]*%"
-)
+PERCENT_PATTERN = re.compile(r"\d[\d.\s]*%")
 
 REVENUE_TERMS = (
     "revenue from operations",
@@ -98,18 +132,15 @@ def _line_metric_score(line: str, metric_type: str) -> float:
     if not normalized:
         return 0.0
 
-    is_ratio_row = (
-        "/" in normalized
-        and any(term in normalized for term in REVENUE_TERMS)
+    is_ratio_row = "/" in normalized and any(
+        term in normalized for term in REVENUE_TERMS
     )
 
     if metric_type == "amount":
         if is_ratio_row:
             return 0.0
 
-        has_metric = any(
-            term in normalized for term in REVENUE_TERMS
-        )
+        has_metric = any(term in normalized for term in REVENUE_TERMS)
         has_unit = bool(AMOUNT_UNIT_PATTERN.search(normalized))
         has_number = bool(NUMBER_PATTERN.search(normalized))
 
@@ -141,7 +172,6 @@ def _line_metric_score(line: str, metric_type: str) -> float:
     return 0.5
 
 
-
 def _metric_relevance(text: str, metric_type: str) -> float:
     """Score financial evidence using metric labels and table context."""
 
@@ -154,10 +184,7 @@ def _metric_relevance(text: str, metric_type: str) -> float:
         if not normalized:
             continue
 
-        is_ratio_row = (
-            "/" in normalized
-            and "total revenue" in normalized
-        )
+        is_ratio_row = "/" in normalized and "total revenue" in normalized
 
         if metric_type == "amount":
             if is_ratio_row:
@@ -180,42 +207,23 @@ def _metric_relevance(text: str, metric_type: str) -> float:
             context_start = max(0, index - 10)
             context_end = min(len(lines), index + 2)
 
-            table_context = " ".join(
-                lines[context_start:context_end]
-            ).lower()
+            table_context = " ".join(lines[context_start:context_end]).lower()
 
-            has_unit = bool(
-                AMOUNT_UNIT_PATTERN.search(table_context)
-            )
+            has_unit = bool(AMOUNT_UNIT_PATTERN.search(table_context))
 
-            scores.append(
-                1.0 if has_number and has_unit else 0.0
-            )
+            scores.append(1.0 if has_number and has_unit else 0.0)
 
         elif metric_type == "percentage":
-            surrounding = " ".join(
-                lines[max(0, index - 1):index + 2]
-            ).lower()
+            surrounding = " ".join(lines[max(0, index - 1) : index + 2]).lower()
 
-            has_percentage = bool(
-                PERCENT_PATTERN.search(normalized)
-            )
+            has_percentage = bool(PERCENT_PATTERN.search(normalized))
 
-            has_growth_context = (
-                "growth" in surrounding
-                or "margin" in surrounding
-            )
+            has_growth_context = "growth" in surrounding or "margin" in surrounding
 
-            scores.append(
-                1.0
-                if has_percentage and has_growth_context
-                else 0.0
-            )
+            scores.append(1.0 if has_percentage and has_growth_context else 0.0)
 
         elif metric_type == "ratio":
-            scores.append(
-                1.0 if is_ratio_row else 0.0
-            )
+            scores.append(1.0 if is_ratio_row else 0.0)
 
         else:
             scores.append(0.5)
@@ -241,24 +249,16 @@ def _rerank_points(question: str, points: list) -> list:
 
         content_terms = _tokenize(searchable_text)
 
-        overlap = (
-            len(query_terms & content_terms) / len(query_terms)
-        )
+        overlap = len(query_terms & content_terms) / len(query_terms)
 
-        semantic_score = float(
-            getattr(point, "score", 0.0) or 0.0
-        )
+        semantic_score = float(getattr(point, "score", 0.0) or 0.0)
 
         metric_score = _metric_relevance(
             content,
             metric_type,
         )
 
-        return (
-            0.40 * semantic_score
-            + 0.20 * overlap
-            + 0.40 * metric_score
-        )
+        return 0.40 * semantic_score + 0.20 * overlap + 0.40 * metric_score
 
     return sorted(points, key=ranking, reverse=True)
 
