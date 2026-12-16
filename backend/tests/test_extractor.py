@@ -57,7 +57,10 @@ def test_native_extraction_pipeline(sample_pdf: Path, tmp_path: Path):
     pipeline.save_markdown(pages, md_path)
     assert md_path.exists()
     content = md_path.read_text(encoding="utf-8")
-    assert "<!-- Page 1 | Printed: 10 | Section: Standalone Financial Statements | Method: native -->" in content
+    assert (
+        "<!-- Page 1 | Printed: 10 | Section: Standalone Financial Statements | Method: native -->"
+        in content
+    )
 
     # Check quality CSV report
     csv_path = tmp_path / "quality_report.csv"
@@ -121,7 +124,6 @@ def test_native_extraction_disables_implicit_ocr(
     assert pages[0].extraction_method == "native"
 
 
-
 def test_native_extraction_processes_pages_in_batches(
     sample_pdf: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -130,10 +132,7 @@ def test_native_extraction_processes_pages_in_batches(
 
     def fake_to_markdown(*args, **kwargs):
         calls.append(kwargs["pages"])
-        return [
-            {"text": f"Page {page + 1}"}
-            for page in kwargs["pages"]
-        ]
+        return [{"text": f"Page {page + 1}"} for page in kwargs["pages"]]
 
     monkeypatch.setattr(
         "app.ingestion.extractor.pymupdf4llm.to_markdown",
@@ -146,7 +145,6 @@ def test_native_extraction_processes_pages_in_batches(
     assert calls == [[0, 1]]
     assert [page.pdf_page for page in pages] == [1, 2]
     assert [page.text for page in pages] == ["Page 1", "Page 2"]
-
 
 
 def test_native_extraction_splits_large_documents_into_batches(
@@ -164,10 +162,7 @@ def test_native_extraction_splits_large_documents_into_batches(
 
     def fake_to_markdown(*args, **kwargs):
         calls.append(kwargs["pages"])
-        return [
-            {"text": f"Page {page + 1}"}
-            for page in kwargs["pages"]
-        ]
+        return [{"text": f"Page {page + 1}"} for page in kwargs["pages"]]
 
     monkeypatch.setattr(
         "app.ingestion.extractor.pymupdf4llm.to_markdown",
@@ -179,4 +174,3 @@ def test_native_extraction_splits_large_documents_into_batches(
 
     assert calls == [[0, 1, 2, 3, 4], [5]]
     assert [page.pdf_page for page in pages] == [1, 2, 3, 4, 5, 6]
-
