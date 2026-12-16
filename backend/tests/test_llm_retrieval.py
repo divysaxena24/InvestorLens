@@ -1,4 +1,3 @@
-
 """Tests for the financial evidence retrieval orchestration."""
 
 from types import SimpleNamespace
@@ -86,9 +85,7 @@ def test_retrieve_financial_evidence_success(
         limit=5,
     )
 
-    assert generator.received_texts == [
-        "What was the revenue growth?"
-    ]
+    assert generator.received_texts == ["What was the revenue growth?"]
     assert search_args["user_id"] == user_id
     assert search_args["document_id"] == document_id
     assert search_args["limit"] == 5
@@ -102,9 +99,7 @@ def test_retrieve_financial_evidence_success(
     assert client.closed is True
 
 
-def test_qdrant_client_closes_when_search_fails(
-    monkeypatch, user_id, document_id
-):
+def test_qdrant_client_closes_when_search_fails(monkeypatch, user_id, document_id):
     client = FakeQdrantClient()
 
     monkeypatch.setattr(
@@ -157,12 +152,7 @@ def test_retrieval_rejects_invalid_document_id(user_id):
 
 def test_amount_reranking_prefers_actual_revenue_over_ratio():
     ratio = SimpleNamespace(
-        payload={
-            "content": (
-                "|EBIT / Total Revenue||24.3|"
-                "\n|Total Revenue||6.0|"
-            )
-        },
+        payload={"content": ("|EBIT / Total Revenue||24.3|\n|Total Revenue||6.0|")},
         score=0.52,
     )
 
@@ -186,20 +176,12 @@ def test_amount_reranking_prefers_actual_revenue_over_ratio():
 
 def test_percentage_reranking_prefers_growth_percentage():
     amount = SimpleNamespace(
-        payload={
-            "content": (
-                "|Revenue from operations|255,324|"
-            )
-        },
+        payload={"content": ("|Revenue from operations|255,324|")},
         score=0.52,
     )
 
     growth = SimpleNamespace(
-        payload={
-            "content": (
-                "On a reported basis, TCS revenue grew 6.0% in FY 2025."
-            )
-        },
+        payload={"content": ("On a reported basis, TCS revenue grew 6.0% in FY 2025.")},
         score=0.46,
     )
 
@@ -213,20 +195,12 @@ def test_percentage_reranking_prefers_growth_percentage():
 
 def test_ratio_reranking_prefers_revenue_ratio():
     amount = SimpleNamespace(
-        payload={
-            "content": (
-                "Revenue from operations was ₹255,324 crore."
-            )
-        },
+        payload={"content": ("Revenue from operations was ₹255,324 crore.")},
         score=0.52,
     )
 
     ratio = SimpleNamespace(
-        payload={
-            "content": (
-                "|EBIT / Total Revenue||24.3|"
-            )
-        },
+        payload={"content": ("|EBIT / Total Revenue||24.3|")},
         score=0.46,
     )
 
@@ -239,10 +213,7 @@ def test_ratio_reranking_prefers_revenue_ratio():
 
 
 def test_amount_relevance_rejects_ratio_table():
-    text = (
-        "|Employee Cost / Total Revenue||57.1|"
-        "\n|EBIT / Total Revenue||24.3|"
-    )
+    text = "|Employee Cost / Total Revenue||57.1|\n|EBIT / Total Revenue||24.3|"
 
     score = retrieval._metric_relevance(text, "amount")
 
