@@ -62,7 +62,6 @@ def test_identify_metric(label, expected):
     assert identify_metric(label) == expected
 
 
-
 @pytest.mark.parametrize(
     ("line", "expected"),
     [
@@ -108,6 +107,7 @@ def test_parse_numeric_value_rejects_ocr_corruption():
 def test_identify_fiscal_period(text, expected):
     assert identify_fiscal_period(text) == expected
 
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
@@ -144,6 +144,7 @@ def test_identify_reporting_basis(text, expected):
 )
 def test_identify_fiscal_periods(text, expected):
     assert identify_fiscal_periods(text) == expected
+
 
 @pytest.mark.parametrize(
     ("text", "expected"),
@@ -203,8 +204,6 @@ def test_extract_kpi_row_maps_values_to_correct_periods():
     assert result["values"]["FY2024"]["value"] == Decimal(146449)
 
 
-
-
 def test_extract_kpi_row_preserves_multiple_reporting_bases():
     cells = [
         "Total assets",
@@ -223,8 +222,6 @@ def test_extract_kpi_row_preserves_multiple_reporting_bases():
 
     assert result["values"]["consolidated:FY2025"]["reporting_basis"] == "consolidated"
     assert result["values"]["standalone:FY2024"]["fiscal_period"] == "FY2024"
-
-
 
 
 def test_extract_kpi_row_flags_corrupted_value():
@@ -253,7 +250,6 @@ def test_extract_kpi_row_skips_unknown_metrics():
     )
 
     assert result is None
-
 
 
 @pytest.mark.parametrize(
@@ -304,7 +300,6 @@ def test_identify_period_columns_with_ocr_spaced_header():
         2: "FY2025",
         3: "FY2024",
     }
-
 
 
 def test_identify_eps_from_tcs_annual_report_label():
@@ -359,7 +354,6 @@ def test_ebit_metric_semantics(label, expected):
     assert identify_metric(label) == expected
 
 
-
 def test_extract_tcs_profit_and_loss_statement_rows():
     period_columns = {2: "FY2025", 3: "FY2024"}
 
@@ -398,8 +392,6 @@ def test_extract_tcs_profit_and_loss_statement_rows():
     assert eps["values"]["FY2025"]["value"] is None
     assert eps["values"]["FY2025"]["review_required"] is True
     assert eps["values"]["FY2024"]["value"] == Decimal("125.88")
-
-
 
 
 def test_identify_reporting_basis_columns_from_tcs_header():
@@ -446,8 +438,6 @@ def test_identify_reporting_basis_columns_with_tcs_ocr_header():
         3: "consolidated",
         4: "consolidated",
     }
-
-
 
 
 def test_map_financial_table_headers_with_tcs_ocr():
@@ -500,10 +490,7 @@ def test_extract_financial_kpis_from_consolidated_pnl():
 
     assert results
 
-    revenue = [
-        item for item in results
-        if item.metric_key == "revenue_from_operations"
-    ]
+    revenue = [item for item in results if item.metric_key == "revenue_from_operations"]
 
     assert len(revenue) == 2
     assert all(item.reporting_basis == "consolidated" for item in revenue)
@@ -511,9 +498,9 @@ def test_extract_financial_kpis_from_consolidated_pnl():
     assert all(item.value is None for item in revenue)
 
     pbt_2025 = next(
-        item for item in results
-        if item.metric_key == "profit_before_tax"
-        and item.fiscal_period == "FY2025"
+        item
+        for item in results
+        if item.metric_key == "profit_before_tax" and item.fiscal_period == "FY2025"
     )
 
     assert pbt_2025.value == Decimal(65331)
@@ -522,9 +509,9 @@ def test_extract_financial_kpis_from_consolidated_pnl():
     assert pbt_2025.source_printed_page == 179
 
     expenses_2025 = next(
-        item for item in results
-        if item.metric_key == "total_expenses"
-        and item.fiscal_period == "FY2025"
+        item
+        for item in results
+        if item.metric_key == "total_expenses" and item.fiscal_period == "FY2025"
     )
 
     assert expenses_2025.value == Decimal(193955)
