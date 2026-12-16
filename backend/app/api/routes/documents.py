@@ -109,7 +109,6 @@ def get_document(
     return get_owned_document(document_id, current_user, db)
 
 
-
 @router.delete(
     "/{document_id}",
     status_code=status.HTTP_204_NO_CONTENT,
