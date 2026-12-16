@@ -42,4 +42,3 @@ def test_comparison_identical_text():
     comp = compare_extractions(native, ocr)
     assert comp.similarity_ratio == 1.0
     assert comp.review_required is False
-
