@@ -1,4 +1,3 @@
-
 import uuid
 
 from fastapi import HTTPException
@@ -52,9 +51,7 @@ try:
         print("PASS: Cross-user document access blocked")
 
     # 3. User A can access their own conversation
-    assert get_owned_conversation(
-        conversation.id, user_a, db
-    ).id == conversation.id
+    assert get_owned_conversation(conversation.id, user_a, db).id == conversation.id
     print("PASS: User can access own conversation")
 
     # 4. User B cannot access User A's conversation
@@ -72,10 +69,12 @@ finally:
     # Delete test records if they were committed
     if "user_a" in locals():
         db.query(User).filter(
-            User.clerk_user_id.in_([
-                user_a.clerk_user_id,
-                user_b.clerk_user_id,
-            ])
+            User.clerk_user_id.in_(
+                [
+                    user_a.clerk_user_id,
+                    user_b.clerk_user_id,
+                ]
+            )
         ).delete(synchronize_session=False)
         db.commit()
 
