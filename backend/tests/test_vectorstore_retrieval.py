@@ -1,4 +1,3 @@
-
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -39,9 +38,7 @@ def query_vector():
     return [1.0] + [0.0] * 383
 
 
-def test_search_filters_by_user_and_document(
-    user_id, document_id, query_vector
-):
+def test_search_filters_by_user_and_document(user_id, document_id, query_vector):
     client = FakeQdrantClient()
 
     results = search_document_chunks(
@@ -69,9 +66,7 @@ def test_search_filters_by_user_and_document(
     assert conditions[1].match.value == document_id
 
 
-def test_search_always_filters_by_user(
-    user_id, query_vector
-):
+def test_search_always_filters_by_user(user_id, query_vector):
     client = FakeQdrantClient()
 
     search_document_chunks(
