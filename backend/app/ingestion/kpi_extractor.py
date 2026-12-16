@@ -16,42 +16,40 @@ METRIC_ALIASES: dict[str, tuple[str, ...]] = {
         "total expenditure",
     ),
     "operating_profit": (
-    	"operating profit",
-    	"profit from operations",
-),
+        "operating profit",
+        "profit from operations",
+    ),
     "ebit_before_other_income": (
-    	"earnings before interest and tax(ebit)(before other income)",
-	"earnings before interest and tax (ebit) (before other income)",
-),
+        "earnings before interest and tax(ebit)(before other income)",
+        "earnings before interest and tax (ebit) (before other income)",
+    ),
     "profit_before_tax": (
         "profit before tax",
         "pbt",
     ),
     "profit_after_tax": (
-    	"profit for the year",
-    	"profit for the period",
-    	"profit after tax",
-    	"pat",
-     ),
+        "profit for the year",
+        "profit for the period",
+        "profit after tax",
+        "pat",
+    ),
     "profit_attributable_to_owners": (
-    	"profit for the year attributable to owners",
-    	"profit attributable to owners of the company",
-    	"profit attributable to shareholders",
-    	"profit attributable to equity shareholders",
-     ),
+        "profit for the year attributable to owners",
+        "profit attributable to owners of the company",
+        "profit attributable to shareholders",
+        "profit attributable to equity shareholders",
+    ),
     "earnings_per_share": (
-    	"earnings per share",
-    	"basic earnings per share",
-    	"diluted earnings per share",
-    	"earnings per equity share - basic and diluted (₹)",
-    	"eps",
-     ),
+        "earnings per share",
+        "basic earnings per share",
+        "diluted earnings per share",
+        "earnings per equity share - basic and diluted (₹)",
+        "eps",
+    ),
     "total_assets": ("total assets",),
     "total_liabilities": ("total liabilities",),
     "cash_and_cash_equivalents": ("cash and cash equivalents",),
-    "total_borrowings": (
-        "total borrowings",
-    ),
+    "total_borrowings": ("total borrowings",),
 }
 
 
@@ -72,6 +70,7 @@ class KPIExtractionResult:
     extraction_method: str
     review_required: bool
 
+
 def parse_numeric_value(raw_value: str) -> tuple[Decimal | None, bool]:
     """Parse clean financial numbers without guessing corrupted values."""
     raw = raw_value.strip()
@@ -79,10 +78,7 @@ def parse_numeric_value(raw_value: str) -> tuple[Decimal | None, bool]:
     if not raw:
         return None, True
 
-    if any(
-  	marker in raw
-	for marker in ("\ufffd", "ï¿½", "Ã¯Â¿Â½", "â–¡", "?")
-     ):
+    if any(marker in raw for marker in ("\ufffd", "ï¿½", "Ã¯Â¿Â½", "â–¡", "?")):
         return None, True
 
     negative = raw.startswith("(") and raw.endswith(")")
@@ -111,8 +107,6 @@ def parse_numeric_value(raw_value: str) -> tuple[Decimal | None, bool]:
         return None, True
 
     return (-value if negative else value), False
-
-
 
 
 def identify_metric(label: str) -> str | None:
@@ -144,13 +138,14 @@ def identify_metric(label: str) -> str | None:
 
     return None
 
+
 def parse_markdown_table_row(line: str) -> list[str]:
     """Split a Markdown table row into cleaned cells."""
     if not line.strip().startswith("|"):
         return []
 
     parts = line.strip().split("|")
-    cells = parts[1:-1] if line.strip().endswith("|") else parts[1:]	
+    cells = parts[1:-1] if line.strip().endswith("|") else parts[1:]
 
     cleaned = []
 
@@ -223,7 +218,6 @@ def identify_fiscal_periods(text: str) -> list[str]:
     return years
 
 
-
 def identify_currency_and_unit(
     text: str,
 ) -> tuple[str | None, str | None]:
@@ -233,10 +227,7 @@ def identify_currency_and_unit(
     currency = None
     unit = None
 
-    if any(
-        marker in normalized
-        for marker in ("₹", "â‚¹", "inr", "rs.", "rupee")
-    ):
+    if any(marker in normalized for marker in ("₹", "â‚¹", "inr", "rs.", "rupee")):
         currency = "INR"
     elif "usd" in normalized:
         currency = "USD"
@@ -287,7 +278,6 @@ def identify_table_period_columns(
     return period_columns
 
 
-
 def extract_kpi_row(
     cells: list[str],
     period_columns: dict[int, str],
@@ -312,16 +302,10 @@ def extract_kpi_row(
         raw_value = cells[column_index].strip()
         value, review_required = parse_numeric_value(raw_value)
 
-        reporting_basis = (
-            basis_columns.get(column_index)
-            if basis_columns
-            else None
-        )
+        reporting_basis = basis_columns.get(column_index) if basis_columns else None
 
         value_key = (
-            f"{reporting_basis}:{fiscal_period}"
-            if reporting_basis
-            else fiscal_period
+            f"{reporting_basis}:{fiscal_period}" if reporting_basis else fiscal_period
         )
 
         values[value_key] = {
@@ -367,7 +351,6 @@ def combine_table_header_rows(
     return combined
 
 
-
 def identify_reporting_basis_columns(
     header_rows: list[list[str]],
 ) -> dict[int, str]:
@@ -377,10 +360,7 @@ def identify_reporting_basis_columns(
 
     basis_row = header_rows[0]
 
-    normalized_cells = [
-        re.sub(r"[^a-z]", "", cell.lower())
-        for cell in basis_row
-    ]
+    normalized_cells = [re.sub(r"[^a-z]", "", cell.lower()) for cell in basis_row]
 
     combined = ""
     positions = []
@@ -389,18 +369,12 @@ def identify_reporting_basis_columns(
         combined += cell
         positions.extend([index] * len(cell))
 
-    matches = list(
-        re.finditer(r"standalone|consolidated|consolidate", combined)
-    )
+    matches = list(re.finditer(r"standalone|consolidated|consolidate", combined))
 
     result = {}
 
     for match_index, match in enumerate(matches):
-        basis = (
-    		"standalone"
-    		if match.group() == "standalone"
-    		else "consolidated"
-	)
+        basis = "standalone" if match.group() == "standalone" else "consolidated"
         start_column = positions[match.start()]
 
         if match_index + 1 < len(matches):
@@ -413,8 +387,6 @@ def identify_reporting_basis_columns(
                 result[column_index] = basis
 
     return result
-
-
 
 
 def map_financial_table_headers(
@@ -433,7 +405,6 @@ def map_financial_table_headers(
         "period_columns": identify_table_period_columns(combined_headers),
         "basis_columns": identify_reporting_basis_columns(header_rows),
     }
-
 
 
 def extract_financial_kpis(
@@ -460,7 +431,7 @@ def extract_financial_kpis(
         table_lines = []
         table_started = False
 
-        for line in lines[heading_index + 1:]:
+        for line in lines[heading_index + 1 :]:
             if line.strip().startswith("|"):
                 table_started = True
                 table_lines.append(line)
@@ -479,10 +450,7 @@ def extract_financial_kpis(
             if not cells:
                 continue
 
-            if all(
-                re.fullmatch(r":?-{3,}:?", cell.strip())
-                for cell in cells
-            ):
+            if all(re.fullmatch(r":?-{3,}:?", cell.strip()) for cell in cells):
                 continue
 
             if identify_metric(cells[0]):
@@ -501,15 +469,9 @@ def extract_financial_kpis(
         basis_columns = header_map["basis_columns"]
 
         if not basis_columns and page_basis:
-            basis_columns = {
-                index: page_basis
-                for index in period_columns
-            }
+            basis_columns = {index: page_basis for index in period_columns}
 
-        header_context = " ".join(
-            " | ".join(row)
-            for row in header_rows
-        )
+        header_context = " ".join(" | ".join(row) for row in header_rows)
 
         currency, unit = identify_currency_and_unit(header_context)
 
@@ -538,27 +500,19 @@ def extract_financial_kpis(
                         raw_value=raw_value,
                         currency=currency,
                         unit=(
-                            "per share"
-                            if metric_key == "earnings_per_share"
-                            else unit
+                            "per share" if metric_key == "earnings_per_share" else unit
                         ),
                         fiscal_period=item["fiscal_period"],
-                        reporting_basis=(
-                            item["reporting_basis"] or page_basis
-                        ),
+                        reporting_basis=(item["reporting_basis"] or page_basis),
                         source_pdf_page=page.pdf_page,
                         source_printed_page=page.printed_page,
                         source_section=page.section,
-                        source_text=(
-                            f"{header_context}\n{original_line}"
-                        ),
+                        source_text=(f"{header_context}\n{original_line}"),
                         extraction_method="deterministic",
                         review_required=(
-                            item["review_required"]
-                            or page.review_required
+                            item["review_required"] or page.review_required
                         ),
                     )
                 )
 
     return results
-
