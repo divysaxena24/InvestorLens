@@ -1,4 +1,3 @@
-
 """System prompts for InvestorLens financial analysis."""
 
 FINANCIAL_ANALYST_SYSTEM_PROMPT = """
