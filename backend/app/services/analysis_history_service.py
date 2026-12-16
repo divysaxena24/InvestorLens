@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -197,9 +196,7 @@ def create_analysis_run(
     try:
         # Lock the parent document in PostgreSQL to serialize version allocation.
         document = db.scalar(
-            select(Document)
-            .where(Document.id == document_id)
-            .with_for_update()
+            select(Document).where(Document.id == document_id).with_for_update()
         )
         if document is None:
             raise ValueError("Document not found")
