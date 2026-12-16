@@ -1,4 +1,3 @@
-
 from collections import defaultdict
 from itertools import pairwise
 from uuid import UUID
@@ -77,11 +76,7 @@ def analyze_document_financials(
             period_counts[item.fiscal_period] += 1
 
         ordered = sorted(
-            [
-                item
-                for item in group
-                if period_counts[item.fiscal_period] == 1
-            ],
+            [item for item in group if period_counts[item.fiscal_period] == 1],
             key=lambda item: item.fiscal_period,
         )
 
