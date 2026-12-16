@@ -18,4 +18,3 @@ __all__ = [
     "compare_extractions",
     "generate_quality_report",
 ]
-
