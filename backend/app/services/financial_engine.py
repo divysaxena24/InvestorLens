@@ -1,4 +1,3 @@
-
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -82,7 +81,6 @@ def _validate_inputs(
     return by_metric, None
 
 
-
 def calculate_ratio(
     items: Iterable[FinancialInput],
     numerator_key: str,
@@ -95,21 +93,14 @@ def calculate_ratio(
 
     reference = input_items[0] if input_items else None
 
-    metadata_consistent = (
-        reference is not None
-        and all(
-            item.fiscal_period == reference.fiscal_period
-            and item.reporting_basis == reference.reporting_basis
-            for item in input_items
-        )
+    metadata_consistent = reference is not None and all(
+        item.fiscal_period == reference.fiscal_period
+        and item.reporting_basis == reference.reporting_basis
+        for item in input_items
     )
 
-    fiscal_period = (
-        reference.fiscal_period if metadata_consistent else None
-    )
-    reporting_basis = (
-        reference.reporting_basis if metadata_consistent else None
-    )
+    fiscal_period = reference.fiscal_period if metadata_consistent else None
+    reporting_basis = reference.reporting_basis if metadata_consistent else None
 
     def failed_result(status: str) -> CalculationResult:
         return CalculationResult(
@@ -143,8 +134,7 @@ def calculate_ratio(
         metric_key=result_key,
         value=result,
         formula=(
-            f"({numerator_key} / {denominator_key})"
-            + (" * 100" if percentage else "")
+            f"({numerator_key} / {denominator_key})" + (" * 100" if percentage else "")
         ),
         inputs={
             numerator_key: numerator,
@@ -170,10 +160,7 @@ def calculate_yoy_growth(
         status = "missing_values"
     elif current.review_required or previous.review_required:
         status = "manual_review_required"
-    elif (
-        current.reporting_basis is None
-        or previous.reporting_basis is None
-    ):
+    elif current.reporting_basis is None or previous.reporting_basis is None:
         status = "unknown_reporting_basis"
     elif current.reporting_basis != previous.reporting_basis:
         status = "reporting_basis_mismatch"
@@ -189,15 +176,11 @@ def calculate_yoy_growth(
         status = "unknown_fiscal_period"
     elif current.fiscal_period == previous.fiscal_period:
         status = "period_mismatch"
-    elif (
-        not re.fullmatch(r"FY\d{4}", current.fiscal_period)
-        or not re.fullmatch(r"FY\d{4}", previous.fiscal_period)
+    elif not re.fullmatch(r"FY\d{4}", current.fiscal_period) or not re.fullmatch(
+        r"FY\d{4}", previous.fiscal_period
     ):
         status = "invalid_period"
-    elif (
-        int(current.fiscal_period[2:])
-        != int(previous.fiscal_period[2:]) + 1
-    ):
+    elif int(current.fiscal_period[2:]) != int(previous.fiscal_period[2:]) + 1:
         status = "non_consecutive_periods"
     elif previous.value == 0:
         status = "division_by_zero"
@@ -219,10 +202,7 @@ def calculate_yoy_growth(
             status=status,
         )
 
-    value = (
-        (current.value - previous.value)
-        / abs(previous.value)
-    ) * Decimal(100)
+    value = ((current.value - previous.value) / abs(previous.value)) * Decimal(100)
 
     return CalculationResult(
         metric_key=result_key,
@@ -308,10 +288,7 @@ def detect_anomalies(
     grouped = {}
 
     for item in records:
-        if (
-            item.fiscal_period is not None
-            and item.reporting_basis is not None
-        ):
+        if item.fiscal_period is not None and item.reporting_basis is not None:
             key = (
                 item.metric_key,
                 item.reporting_basis,
@@ -329,9 +306,7 @@ def detect_anomalies(
             )
 
         duplicate_periods = {
-            period
-            for period, count in period_counts.items()
-            if count > 1
+            period for period, count in period_counts.items() if count > 1
         }
 
         for period in duplicate_periods:
@@ -384,10 +359,9 @@ def detect_anomalies(
             if previous.value < 0 or current.value < 0:
                 continue
 
-            change = (
-                (current.value - previous.value)
-                / abs(previous.value)
-            ) * Decimal(100)
+            change = ((current.value - previous.value) / abs(previous.value)) * Decimal(
+                100
+            )
 
             if abs(change) > yoy_threshold:
                 anomalies.append(
@@ -461,7 +435,8 @@ def calculate_standard_ratios(
             relevant_items = [
                 item
                 for item in group
-                if item.metric_key in {
+                if item.metric_key
+                in {
                     numerator_key,
                     denominator_key,
                 }
