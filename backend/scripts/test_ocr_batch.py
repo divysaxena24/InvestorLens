@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pymupdf4llm
@@ -31,10 +30,7 @@ def test_ocr_batch():
 
         output_path.write_text(page["text"], encoding="utf-8")
 
-        print(
-            f"Saved PDF page {page_number} | "
-            f"{len(page['text']):,} characters"
-        )
+        print(f"Saved PDF page {page_number} | {len(page['text']):,} characters")
 
     print("\nBatch OCR test completed.")
 
