@@ -61,4 +61,3 @@ class PageComparison:
     similarity_ratio: float
     review_required: bool
     notes: list[str] = field(default_factory=list)
-
