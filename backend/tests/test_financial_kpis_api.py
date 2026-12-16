@@ -20,13 +20,10 @@ def test_user_cannot_access_another_users_document_kpis(
     db_session.commit()
     db_session.refresh(document)
 
-    response = client.get(
-        f"{BASE_URL}/{document.id}/kpis"
-    )
+    response = client.get(f"{BASE_URL}/{document.id}/kpis")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Document not found"
-
 
 
 def test_user_cannot_access_another_users_financial_analysis(
@@ -46,13 +43,10 @@ def test_user_cannot_access_another_users_financial_analysis(
     db_session.commit()
     db_session.refresh(document)
 
-    response = client.get(
-        f"{BASE_URL}/{document.id}/analysis"
-    )
+    response = client.get(f"{BASE_URL}/{document.id}/analysis")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Document not found"
-
 
 
 def test_financial_analysis_endpoint_returns_expected_structure(
@@ -93,9 +87,7 @@ def test_financial_analysis_endpoint_returns_expected_structure(
     db_session.add(kpi)
     db_session.commit()
 
-    response = client.get(
-        f"{BASE_URL}/{document.id}/analysis"
-    )
+    response = client.get(f"{BASE_URL}/{document.id}/analysis")
 
     assert response.status_code == 200
 
