@@ -1,4 +1,3 @@
-
 """Background processing for uploaded financial documents."""
 
 import logging
@@ -67,9 +66,7 @@ def _process_document(
     total_start = time.perf_counter()
 
     try:
-        document = db.scalar(
-            select(Document).where(Document.id == UUID(document_id))
-        )
+        document = db.scalar(select(Document).where(Document.id == UUID(document_id)))
 
         if document is None:
             logger.warning(
@@ -84,9 +81,7 @@ def _process_document(
         pdf_path = UPLOAD_DIR / storage_key
 
         if not pdf_path.is_file():
-            raise FileNotFoundError(
-                f"Uploaded PDF not found: {storage_key}"
-            )
+            raise FileNotFoundError(f"Uploaded PDF not found: {storage_key}")
 
         output_dir = PROCESSED_DIR / document_id
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -187,9 +182,7 @@ def _process_document(
         embedding_generator = embedding_generator or EmbeddingGenerator()
 
         vectors = np.asarray(
-            embedding_generator.generate(
-                [chunk.content for chunk in chunks]
-            ),
+            embedding_generator.generate([chunk.content for chunk in chunks]),
             dtype=np.float32,
         )
 
@@ -210,20 +203,13 @@ def _process_document(
 
         validation = validate_embeddings(chunks, vectors)
 
-        failed_checks = [
-            check
-            for check, passed in validation.items()
-            if not passed
-        ]
+        failed_checks = [check for check, passed in validation.items() if not passed]
 
         if failed_checks:
-            raise ValueError(
-                f"Embedding validation failed: {', '.join(failed_checks)}"
-            )
+            raise ValueError(f"Embedding validation failed: {', '.join(failed_checks)}")
 
         logger.info(
-            "Document %s: completed embedding validation "
-            "(%d dimensions) in %.2fs",
+            "Document %s: completed embedding validation (%d dimensions) in %.2fs",
             document_id,
             vectors.shape[1],
             time.perf_counter() - stage_start,
@@ -273,8 +259,7 @@ def _process_document(
             qdrant_client.close()
 
         logger.info(
-            "Document %s: completed Qdrant ingestion "
-            "(%d chunks) in %.2fs",
+            "Document %s: completed Qdrant ingestion (%d chunks) in %.2fs",
             document_id,
             indexed_count,
             time.perf_counter() - stage_start,
@@ -329,8 +314,7 @@ def _process_document(
         )
 
         logger.info(
-            "Document %s processed successfully: %d pages, "
-            "%d chunks in %.2fs",
+            "Document %s processed successfully: %d pages, %d chunks in %.2fs",
             document_id,
             len(pages),
             len(chunks),
@@ -382,4 +366,3 @@ def delete_processed_artifacts(document_id: str) -> None:
             "Processed artifacts deleted for document %s",
             safe_document_id,
         )
-
