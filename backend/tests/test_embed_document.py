@@ -120,7 +120,9 @@ def test_validate_embeddings_detects_duplicate_chunk_ids(sample_vectors):
             review_required=False,
         ),
     ]
-    validations = validate_embeddings(duplicate_chunks, sample_vectors, expected_dim=384)
+    validations = validate_embeddings(
+        duplicate_chunks, sample_vectors, expected_dim=384
+    )
     assert validations["unique_chunk_ids"] is False
 
 
@@ -150,4 +152,3 @@ def test_save_embeddings_and_metadata(tmp_path: Path, sample_chunks, sample_vect
     assert meta[0]["review_required"] is False
     assert meta[1]["review_required"] is True
     assert meta[1]["quality_flags"] == ["UNICODE_REPLACEMENT_CHAR(1)"]
-
