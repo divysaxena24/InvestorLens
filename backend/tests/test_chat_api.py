@@ -1,4 +1,3 @@
-
 """Integration tests for InvestorLens chat API."""
 
 from datetime import UTC, datetime, timedelta
@@ -56,9 +55,7 @@ def test_create_conversation_success(client, db_session, test_user):
 def test_create_conversation_rejects_unprocessed_document(
     client, db_session, test_user
 ):
-    document = create_document(
-        db_session, test_user.id, document_status="processing"
-    )
+    document = create_document(db_session, test_user.id, document_status="processing")
 
     response = client.post(
         f"{BASE_URL}/conversations",
@@ -87,9 +84,7 @@ def test_list_conversations_returns_only_current_users(
     own_document = create_document(db_session, test_user.id)
     other_document = create_document(db_session, other_user.id)
 
-    own_conversation = create_conversation(
-        db_session, test_user.id, own_document.id
-    )
+    own_conversation = create_conversation(db_session, test_user.id, own_document.id)
     create_conversation(db_session, other_user.id, other_document.id)
 
     response = client.get(f"{BASE_URL}/conversations")
@@ -104,9 +99,7 @@ def test_send_message_persists_user_and_assistant_messages(
     client, db_session, test_user, monkeypatch
 ):
     document = create_document(db_session, test_user.id)
-    conversation = create_conversation(
-        db_session, test_user.id, document.id
-    )
+    conversation = create_conversation(db_session, test_user.id, document.id)
 
     from app.services.chat_service import ChatAnswer
 
@@ -156,9 +149,7 @@ def test_message_failure_preserves_user_question(
     client, db_session, test_user, monkeypatch
 ):
     document = create_document(db_session, test_user.id)
-    conversation = create_conversation(
-        db_session, test_user.id, document.id
-    )
+    conversation = create_conversation(db_session, test_user.id, document.id)
 
     def fail_generation(**kwargs):
         raise RuntimeError("Simulated provider failure")
@@ -189,9 +180,7 @@ def test_user_cannot_send_message_to_another_users_conversation(
     client, db_session, other_user
 ):
     document = create_document(db_session, other_user.id)
-    conversation = create_conversation(
-        db_session, other_user.id, document.id
-    )
+    conversation = create_conversation(db_session, other_user.id, document.id)
 
     response = client.post(
         f"{BASE_URL}/conversations/{conversation.id}/messages",
@@ -201,13 +190,9 @@ def test_user_cannot_send_message_to_another_users_conversation(
     assert response.status_code == 404
 
 
-def test_list_messages_returns_conversation_history(
-    client, db_session, test_user
-):
+def test_list_messages_returns_conversation_history(client, db_session, test_user):
     document = create_document(db_session, test_user.id)
-    conversation = create_conversation(
-        db_session, test_user.id, document.id
-    )
+    conversation = create_conversation(db_session, test_user.id, document.id)
 
     base_time = datetime.now(UTC)
 
@@ -230,9 +215,7 @@ def test_list_messages_returns_conversation_history(
     )
     db_session.commit()
 
-    response = client.get(
-        f"{BASE_URL}/conversations/{conversation.id}/messages"
-    )
+    response = client.get(f"{BASE_URL}/conversations/{conversation.id}/messages")
 
     assert response.status_code == 200
     assert len(response.json()) == 2
@@ -240,16 +223,10 @@ def test_list_messages_returns_conversation_history(
     assert response.json()[1]["role"] == "assistant"
 
 
-def test_user_cannot_read_another_users_messages(
-    client, db_session, other_user
-):
+def test_user_cannot_read_another_users_messages(client, db_session, other_user):
     document = create_document(db_session, other_user.id)
-    conversation = create_conversation(
-        db_session, other_user.id, document.id
-    )
+    conversation = create_conversation(db_session, other_user.id, document.id)
 
-    response = client.get(
-        f"{BASE_URL}/conversations/{conversation.id}/messages"
-    )
+    response = client.get(f"{BASE_URL}/conversations/{conversation.id}/messages")
 
     assert response.status_code == 404
