@@ -1,4 +1,3 @@
-
 """Qdrant ingestion for InvestorLens document chunks."""
 
 from collections.abc import Sequence
@@ -49,15 +48,14 @@ def upsert_document_chunks(
     vector_array = np.asarray(vectors, dtype=np.float32)
 
     if len(chunks) != len(vector_array):
-	    raise ValueError("Chunk count and vector count do not match")
+        raise ValueError("Chunk count and vector count do not match")
 
     if vector_array.ndim != 2:
-	    raise ValueError("Vectors must be a two-dimensional array")
+        raise ValueError("Vectors must be a two-dimensional array")
 
     if vector_array.shape[1] != VECTOR_SIZE:
         raise ValueError(
-            f"Expected {VECTOR_SIZE}-dimensional vectors, "
-            f"got {vector_array.shape[1]}"
+            f"Expected {VECTOR_SIZE}-dimensional vectors, got {vector_array.shape[1]}"
         )
 
     if not np.all(np.isfinite(vector_array)):
@@ -72,9 +70,7 @@ def upsert_document_chunks(
 
     for chunk, vector in zip(chunks, vector_array):
         if chunk.document_id != safe_document_id:
-            raise ValueError(
-                f"Chunk {chunk.chunk_id} belongs to another document"
-            )
+            raise ValueError(f"Chunk {chunk.chunk_id} belongs to another document")
 
         if not chunk.content.strip():
             raise ValueError(f"Chunk {chunk.chunk_id} has empty content")
