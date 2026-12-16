@@ -196,8 +196,10 @@ def test_long_sentence_and_word_boundary_splitting():
 
 def test_metadata_and_quality_flag_propagation_after_splitting():
     """Every chunk from a split page preserves provenance, review status, and quality flags."""
-    text_block = ("Management Discussion and Analysis text block. " * 50) + "\n\n" + (
-        "Operating performance review details. " * 50
+    text_block = (
+        ("Management Discussion and Analysis text block. " * 50)
+        + "\n\n"
+        + ("Operating performance review details. " * 50)
     )
     page = make_page(
         text_block,
@@ -227,12 +229,7 @@ def test_metadata_and_quality_flag_propagation_after_splitting():
 
 def test_overlap_never_violates_max_chars_or_cuts_tables():
     """Overlap never causes size limit violations and does not corrupt tables."""
-    table = (
-        "| Column 1 | Column 2 |\n"
-        "|---|---|\n"
-        "| Val A | Val B |\n"
-        "| Val C | Val D |"
-    )
+    table = "| Column 1 | Column 2 |\n|---|---|\n| Val A | Val B |\n| Val C | Val D |"
     text = "Introductory paragraph explaining table. " * 15
     page = make_page(f"{text}\n\n{table}", page=99)
 
