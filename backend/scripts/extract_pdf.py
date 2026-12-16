@@ -61,7 +61,9 @@ def run_extraction(pdf_path: Path, output_dir: Path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Extract PDF to Markdown with Quality Checks")
+    parser = argparse.ArgumentParser(
+        description="Extract PDF to Markdown with Quality Checks"
+    )
     parser.add_argument(
         "--pdf",
         type=Path,
