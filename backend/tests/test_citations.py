@@ -1,4 +1,3 @@
-
 from types import SimpleNamespace
 
 from app.llm.citations import (
@@ -59,9 +58,7 @@ def test_invalid_payload_is_skipped():
 
 
 def test_citation_resolution_returns_only_known_sources():
-    points = [
-        make_point("Revenue evidence.", "chunk-001", 70, 70)
-    ]
+    points = [make_point("Revenue evidence.", "chunk-001", 70, 70)]
 
     _, source_map = build_evidence_context(points)
 
@@ -85,7 +82,6 @@ def test_unknown_citation_is_detected():
 
     assert valid == []
     assert unknown == ["S99"]
-
 
 
 def test_context_respects_total_character_budget():
@@ -124,4 +120,3 @@ def test_context_rejects_invalid_character_budget():
 
     with pytest.raises(ValueError):
         build_evidence_context([], max_chars=0)
-
