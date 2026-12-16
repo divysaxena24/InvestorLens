@@ -1,4 +1,3 @@
-
 import os
 from collections.abc import Generator
 from pathlib import Path
@@ -30,6 +29,7 @@ engine = create_engine(
     pool_size=5,
     max_overflow=5,
 )
+
 
 # Base class for all database models
 class Base(DeclarativeBase):
