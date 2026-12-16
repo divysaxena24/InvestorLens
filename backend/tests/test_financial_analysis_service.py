@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from app.models.document import Document
@@ -64,14 +63,16 @@ def test_analyze_document_financials_calculates_ratios_and_yoy(
     assert result["kpi_count"] == 4
 
     revenue_growth = next(
-        item for item in result["yoy_growth"]
+        item
+        for item in result["yoy_growth"]
         if item.metric_key == "revenue_from_operations_yoy_growth"
     )
     assert revenue_growth.value == Decimal(20)
     assert revenue_growth.status == "calculated"
 
     pat_growth = next(
-        item for item in result["yoy_growth"]
+        item
+        for item in result["yoy_growth"]
         if item.metric_key == "profit_after_tax_yoy_growth"
     )
     assert pat_growth.value == Decimal(50)
