@@ -1,4 +1,3 @@
-
 """Reusable Groq client for InvestorLens."""
 
 from functools import lru_cache
@@ -37,7 +36,7 @@ def generate_completion(
         ],
         temperature=temperature,
         max_completion_tokens=max_tokens,
-	reasoning_effort="low",
+        reasoning_effort="low",
     )
 
     choice = completion.choices[0]
