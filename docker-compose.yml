@@ -1,27 +1,53 @@
+
 services:
   qdrant:
     image: qdrant/qdrant:latest
     container_name: investorlens-qdrant
     ports:
       - "127.0.0.1:6333:6333"
-      - "127.0.0.1:6334:6334"
     volumes:
       - qdrant_storage:/qdrant/storage
     restart: unless-stopped
 
-  postgres:
-    image: postgres:17-alpine
-    container_name: investorlens-postgres
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: investorlens-backend
+    env_file:
+      - ./backend/.env
     environment:
-      POSTGRES_DB: investorlens
-      POSTGRES_USER: investorlens
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}
+      QDRANT_URL: http://qdrant:6333
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:8000:8000"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - backend_storage:/app/storage
+      - huggingface_cache:/home/appuser/.cache/huggingface
+    depends_on:
+      - qdrant
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_CLERK_SIGN_IN_URL: ${NEXT_PUBLIC_CLERK_SIGN_IN_URL}
+        NEXT_PUBLIC_CLERK_SIGN_UP_URL: ${NEXT_PUBLIC_CLERK_SIGN_UP_URL}
+        NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL: ${NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL}
+        NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: ${NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL}
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+    container_name: investorlens-frontend
+    env_file:
+      - ./.env.docker
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - backend
     restart: unless-stopped
 
 volumes:
   qdrant_storage:
-  postgres_data:
+  backend_storage:
+  huggingface_cache:
