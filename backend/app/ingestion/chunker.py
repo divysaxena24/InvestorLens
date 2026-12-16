@@ -139,7 +139,9 @@ class SemanticChunker:
                                 for i in range(0, len(w), max_chars):
                                     chunks.append(w[i : i + max_chars])
                             else:
-                                cand_len = current_len + (1 if current_para else 0) + len(w)
+                                cand_len = (
+                                    current_len + (1 if current_para else 0) + len(w)
+                                )
                                 if cand_len <= max_chars:
                                     current_para.append(w)
                                     current_len = cand_len
@@ -218,7 +220,9 @@ class SemanticChunker:
         # If header itself exceeds max_chars, fallback entire table as text
         if has_header and header_len >= self.max_chars:
             raw_text = "\n".join(lines).replace("<br>", "\n").replace("|", " ")
-            return [("text", p) for p in self._split_text_strict(raw_text, self.max_chars)]
+            return [
+                ("text", p) for p in self._split_text_strict(raw_text, self.max_chars)
+            ]
 
         results: list[tuple[str, str]] = []
         current_rows: list[str] = []
@@ -229,7 +233,9 @@ class SemanticChunker:
             if min_cand_len > self.max_chars:
                 if current_rows:
                     if has_header:
-                        results.append(("table", "\n".join(header_lines + current_rows)))
+                        results.append(
+                            ("table", "\n".join(header_lines + current_rows))
+                        )
                     else:
                         results.append(("table", "\n".join(current_rows)))
                     current_rows = []
@@ -244,7 +250,9 @@ class SemanticChunker:
                     results.append(("table", row))
                 continue
 
-            candidate_lines = (header_lines if has_header else []) + current_rows + [row]
+            candidate_lines = (
+                (header_lines if has_header else []) + current_rows + [row]
+            )
             candidate_text = "\n".join(candidate_lines)
 
             if len(candidate_text) <= self.max_chars:
@@ -252,7 +260,9 @@ class SemanticChunker:
             else:
                 if current_rows:
                     if has_header:
-                        results.append(("table", "\n".join(header_lines + current_rows)))
+                        results.append(
+                            ("table", "\n".join(header_lines + current_rows))
+                        )
                     else:
                         results.append(("table", "\n".join(current_rows)))
                 current_rows = [row]
@@ -284,7 +294,8 @@ class SemanticChunker:
                 prepared.extend(self._split_table(content))
             else:
                 prepared.extend(
-                    ("text", part) for part in self._split_text_strict(content, self.max_chars)
+                    ("text", part)
+                    for part in self._split_text_strict(content, self.max_chars)
                 )
 
         return prepared
@@ -317,14 +328,10 @@ class SemanticChunker:
 
             for kind, content in blocks:
                 separator_length = 2 if current_blocks else 0
-                candidate_length = (
-                    current_length + separator_length + len(content)
-                )
+                candidate_length = current_length + separator_length + len(content)
 
                 if current_blocks and candidate_length > self.max_chars:
-                    combined = "\n\n".join(
-                        block for _, block in current_blocks
-                    )
+                    combined = "\n\n".join(block for _, block in current_blocks)
                     combined_type = (
                         "table"
                         if all(k == "table" for k, _ in current_blocks)
@@ -335,7 +342,7 @@ class SemanticChunker:
                     # Disable overlap if either previous chunk or current block contains table.
                     # This prevents cutting table rows and malformed syntax.
                     prev_has_table = any(k == "table" for k, _ in current_blocks)
-                    curr_is_table = (kind == "table")
+                    curr_is_table = kind == "table"
 
                     current_blocks = []
                     current_length = 0
@@ -355,19 +362,13 @@ class SemanticChunker:
                 current_length = len("\n\n".join(b for _, b in current_blocks))
 
             if current_blocks:
-                combined = "\n\n".join(
-                    block for _, block in current_blocks
-                )
+                combined = "\n\n".join(block for _, block in current_blocks)
                 combined_type = (
-                    "table"
-                    if all(k == "table" for k, _ in current_blocks)
-                    else "text"
+                    "table" if all(k == "table" for k, _ in current_blocks) else "text"
                 )
                 page_chunks.append((combined_type, combined))
 
-            for index, (content_type, content) in enumerate(
-                page_chunks, start=1
-            ):
+            for index, (content_type, content) in enumerate(page_chunks, start=1):
                 result.append(
                     DocumentChunk(
                         chunk_id=f"{document_id}_p{page.pdf_page}_{index:03d}",
