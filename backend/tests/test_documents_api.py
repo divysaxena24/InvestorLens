@@ -1,4 +1,3 @@
-
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -24,7 +23,6 @@ def create_document(db_session, user_id, storage_key="test-report.pdf"):
     db_session.commit()
     db_session.refresh(document)
     return document
-
 
 
 def test_upload_document_success(client, monkeypatch):
@@ -65,7 +63,6 @@ def test_upload_document_success(client, monkeypatch):
         data["id"],
         "uploaded-test.pdf",
     )
-
 
 
 def test_list_documents_returns_only_current_users_documents(
@@ -124,7 +121,6 @@ def test_user_cannot_access_another_users_document(
     assert response.json()["detail"] == "Document not found"
 
 
-
 def test_delete_document_success(
     client,
     db_session,
@@ -157,7 +153,6 @@ def test_delete_document_success(
 
     delete_pdf_mock.assert_called_once_with(storage_key)
     delete_artifacts_mock.assert_called_once_with(str(document_id))
-
 
 
 def test_user_cannot_delete_another_users_document(
@@ -210,9 +205,7 @@ def test_unauthenticated_request_returns_401(
     try:
         response = client.get(BASE_URL)
     finally:
-        app.dependency_overrides[get_current_user] = (
-            lambda: test_user
-        )
+        app.dependency_overrides[get_current_user] = lambda: test_user
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Authentication required"
@@ -245,6 +238,4 @@ def test_upload_rejects_invalid_pdf(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "File does not have a valid PDF signature"
-    )
+    assert response.json()["detail"] == ("File does not have a valid PDF signature")
