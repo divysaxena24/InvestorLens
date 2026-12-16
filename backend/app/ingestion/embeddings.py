@@ -1,4 +1,3 @@
-
 """Embedding generation for InvestorLens document chunks."""
 
 from sentence_transformers import SentenceTransformer
