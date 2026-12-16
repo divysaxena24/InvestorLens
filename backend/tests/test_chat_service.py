@@ -1,4 +1,3 @@
-
 """Tests for InvestorLens financial chat orchestration."""
 
 from app.llm.citations import EvidenceSource
