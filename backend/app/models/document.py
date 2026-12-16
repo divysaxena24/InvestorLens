@@ -19,7 +19,8 @@ from app.models.financial_kpi import FinancialKPI
 if TYPE_CHECKING:
     from app.models.conversation import Conversation
     from app.models.user import User
-
+    if TYPE_CHECKING:
+	    from app.models.analysis_run import AnalysisRun
 
 class Document(Base):
     __tablename__ = "documents"
@@ -98,6 +99,12 @@ class Document(Base):
     )
 
     financial_kpis: Mapped[list["FinancialKPI"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
+    )
+
+    analysis_runs: Mapped[list["AnalysisRun"]] = relationship(
+        "AnalysisRun",
         back_populates="document",
         cascade="all, delete-orphan",
     )
