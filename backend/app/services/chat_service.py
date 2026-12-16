@@ -1,4 +1,3 @@
-
 """Financial chatbot orchestration for InvestorLens."""
 
 from dataclasses import dataclass
