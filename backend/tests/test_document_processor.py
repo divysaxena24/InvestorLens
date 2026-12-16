@@ -1,4 +1,3 @@
-
 import json
 from decimal import Decimal
 from threading import Event, Thread
@@ -230,14 +229,10 @@ def test_process_document_success(
     assert saved_vectors.shape == (1, 384)
 
     # Verify chunk metadata.
-    saved_chunks = json.loads(
-        chunks_path.read_text(encoding="utf-8")
-    )
+    saved_chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
 
     assert len(saved_chunks) == 1
-    assert saved_chunks[0]["content"] == (
-        "This is a test financial report."
-    )
+    assert saved_chunks[0]["content"] == ("This is a test financial report.")
     assert saved_chunks[0]["document_id"] == str(document.id)
 
     # Verify KPI persistence.
@@ -261,9 +256,7 @@ def test_process_document_success(
     assert persisted_kpi.reporting_basis == "consolidated"
     assert persisted_kpi.source_pdf_page == 180
     assert persisted_kpi.source_printed_page == 179
-    assert persisted_kpi.source_section == (
-        "Consolidated Statement of Profit and Loss"
-    )
+    assert persisted_kpi.source_section == ("Consolidated Statement of Profit and Loss")
     assert persisted_kpi.extraction_method == "deterministic"
     assert persisted_kpi.review_required is False
 
