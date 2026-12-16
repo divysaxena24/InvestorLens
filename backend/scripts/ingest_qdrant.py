@@ -1,4 +1,3 @@
-
 """Load precomputed document embeddings into Qdrant."""
 
 import json
@@ -57,9 +56,7 @@ def create_points(chunks, vectors):
     points = []
 
     for chunk, vector in zip(chunks, vectors):
-        point_id = str(
-            uuid.uuid5(POINT_NAMESPACE, chunk["chunk_id"])
-        )
+        point_id = str(uuid.uuid5(POINT_NAMESPACE, chunk["chunk_id"]))
 
         payload = {
             "chunk_id": chunk["chunk_id"],
@@ -100,14 +97,12 @@ def ingest():
         configured_size = collection.config.params.vectors.size
 
         if configured_size != VECTOR_SIZE:
-            raise ValueError(
-                f"Collection dimension mismatch: {configured_size}"
-            )
+            raise ValueError(f"Collection dimension mismatch: {configured_size}")
 
         points = create_points(chunks, vectors)
 
         for start in range(0, len(points), BATCH_SIZE):
-            batch = points[start:start + BATCH_SIZE]
+            batch = points[start : start + BATCH_SIZE]
 
             client.upsert(
                 collection_name=COLLECTION_NAME,
@@ -116,8 +111,7 @@ def ingest():
             )
 
             print(
-                f"Uploaded {min(start + len(batch), len(points))}"
-                f"/{len(points)} points"
+                f"Uploaded {min(start + len(batch), len(points))}/{len(points)} points"
             )
 
         result = client.count(
