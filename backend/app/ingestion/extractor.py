@@ -33,7 +33,6 @@ class PDFExtractionPipeline:
         self.quality_checker = quality_checker or ExtractionQualityChecker()
         self.metadata_extractor = metadata_extractor or MetadataExtractor()
 
-    
     def extract_native(
         self,
         pdf_path: Path,
@@ -50,9 +49,7 @@ class PDFExtractionPipeline:
             total_pdf_pages = len(doc)
 
             if pages is not None:
-                target_1based = [
-                    p for p in pages if 1 <= p <= total_pdf_pages
-                ]
+                target_1based = [p for p in pages if 1 <= p <= total_pdf_pages]
             else:
                 target_1based = list(range(1, total_pdf_pages + 1))
 
@@ -71,9 +68,7 @@ class PDFExtractionPipeline:
             )
 
             for batch_start in range(0, total_pages, batch_size):
-                batch_pages = target_1based[
-                    batch_start : batch_start + batch_size
-                ]
+                batch_pages = target_1based[batch_start : batch_start + batch_size]
                 batch_0based = [p - 1 for p in batch_pages]
 
                 logger.info(
@@ -132,7 +127,6 @@ class PDFExtractionPipeline:
                 )
 
         return extracted_pages
-
 
     def extract_ocr_selective(
         self,
@@ -232,4 +226,3 @@ class PDFExtractionPipeline:
     ) -> Path:
         """Saves the extraction quality CSV report."""
         return generate_quality_report(pages, output_csv_path)
-
