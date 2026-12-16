@@ -1,4 +1,3 @@
-
 """Tests for PDF metadata extraction and page-number handling."""
 
 from unittest.mock import MagicMock
@@ -40,9 +39,7 @@ def test_metadata_extraction_with_offset():
     page.get_text.return_value = [header_block, footer_block]
 
     # PDF page 307 corresponds to printed page 305.
-    printed_page, section = extractor.extract_page_metadata(
-        page, pdf_page=307
-    )
+    printed_page, section = extractor.extract_page_metadata(page, pdf_page=307)
 
     assert printed_page == 305
     assert section == "Standalone Financial Statements"
@@ -56,9 +53,7 @@ def test_metadata_extraction_unknown_when_no_header():
     # No header or footer blocks.
     page.get_text.return_value = []
 
-    printed_page, section = extractor.extract_page_metadata(
-        page, pdf_page=1
-    )
+    printed_page, section = extractor.extract_page_metadata(page, pdf_page=1)
 
     assert printed_page is None
     assert section is None
@@ -82,9 +77,7 @@ def test_metadata_extraction_unnumbered_page():
 
     page.get_text.return_value = [header_block]
 
-    printed_page, section = extractor.extract_page_metadata(
-        page, pdf_page=15
-    )
+    printed_page, section = extractor.extract_page_metadata(page, pdf_page=15)
 
     assert printed_page is None
     assert section == "Management Discussion and Analysis"
@@ -109,9 +102,7 @@ def test_metadata_extraction_roman_numeral_or_non_integer():
     page.get_text.return_value = [header_block]
 
     # Non-integer page numbers should not be converted to integers.
-    printed_page, _section = extractor.extract_page_metadata(
-        page, pdf_page=307
-    )
+    printed_page, _section = extractor.extract_page_metadata(page, pdf_page=307)
     assert printed_page is None
 
 
@@ -133,9 +124,7 @@ def test_metadata_extraction_ignores_deep_body_blocks():
 
     page.get_text.return_value = [body_block]
 
-    printed_page, section = extractor.extract_page_metadata(
-        page, pdf_page=254
-    )
+    printed_page, section = extractor.extract_page_metadata(page, pdf_page=254)
 
     assert printed_page is None
     assert section is None
