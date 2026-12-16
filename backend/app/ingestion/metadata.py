@@ -1,4 +1,3 @@
-
 """Metadata extraction from PDF page headers and footers."""
 
 from __future__ import annotations
@@ -88,9 +87,7 @@ class MetadataExtractor:
                     match = re.search(r"(?:^|\s)(\d{1,4})(?:\s|$)", line)
                     if match:
                         value = int(match.group(1))
-                        if value not in {
-                            2024, 2025, 2026, 2023, 2022, 2021, 2020
-                        }:
+                        if value not in {2024, 2025, 2026, 2023, 2022, 2021, 2020}:
                             candidate_numbers.append(value)
 
         valid_candidates = [
