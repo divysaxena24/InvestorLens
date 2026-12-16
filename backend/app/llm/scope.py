@@ -1,4 +1,3 @@
-
 """Conservative scope classification for InvestorLens."""
 
 import re
@@ -66,16 +65,10 @@ def classify_question(question: str) -> Scope:
     if not normalized:
         return "ambiguous"
 
-    if any(
-        term in normalized
-        for term in FINANCIAL_TERMS | COMPANY_TERMS
-    ):
+    if any(term in normalized for term in FINANCIAL_TERMS | COMPANY_TERMS):
         return "financial"
 
-    if any(
-        re.search(pattern, normalized)
-        for pattern in NON_FINANCIAL_PATTERNS
-    ):
+    if any(re.search(pattern, normalized) for pattern in NON_FINANCIAL_PATTERNS):
         return "non_financial"
 
     return "ambiguous"
