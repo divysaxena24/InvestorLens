@@ -1,4 +1,3 @@
-
 """Evidence formatting and citation resolution for InvestorLens."""
 
 import re
@@ -117,15 +116,9 @@ def resolve_citation_ids(
     cited_ids = list(dict.fromkeys(CITATION_PATTERN.findall(answer)))
 
     valid_sources = [
-        source_map[source_id]
-        for source_id in cited_ids
-        if source_id in source_map
+        source_map[source_id] for source_id in cited_ids if source_id in source_map
     ]
 
-    unknown_ids = [
-        source_id
-        for source_id in cited_ids
-        if source_id not in source_map
-    ]
+    unknown_ids = [source_id for source_id in cited_ids if source_id not in source_map]
 
     return valid_sources, unknown_ids
