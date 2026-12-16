@@ -27,7 +27,9 @@ def test_short_page_detection(checker):
 
 
 def test_unicode_replacement_character_detection(checker):
-    corrupted_text = "Note 2\ufffd: Additional Regulatory Information with value 2.\ufffd%"
+    corrupted_text = (
+        "Note 2\ufffd: Additional Regulatory Information with value 2.\ufffd%"
+    )
     result = checker.check_page(corrupted_text)
     assert any("UNICODE_REPLACEMENT_CHAR" in f for f in result.quality_flags)
     assert result.review_required is True
@@ -82,4 +84,3 @@ def test_clean_financial_page_not_flagged_for_false_positive(checker):
     result = checker.check_page(clean_text)
     assert result.review_required is False
     assert len(result.quality_flags) == 0
-
