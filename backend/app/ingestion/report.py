@@ -41,9 +41,10 @@ def generate_quality_report(
                 extraction_method=page.extraction_method,
                 characters=page.character_count,
                 review_required=page.review_required,
-                quality_flags="; ".join(page.quality_flags) if page.quality_flags else "NONE",
+                quality_flags="; ".join(page.quality_flags)
+                if page.quality_flags
+                else "NONE",
             )
             writer.writerow(row.to_csv_dict())
 
     return output_csv_path
-
