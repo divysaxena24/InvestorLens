@@ -11,6 +11,7 @@ from app.models.user import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+
 def get_current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
@@ -35,9 +36,7 @@ def get_current_user(
             detail="Invalid token: missing user ID",
         )
 
-    statement = select(User).where(
-        User.clerk_user_id == clerk_user_id
-    )
+    statement = select(User).where(User.clerk_user_id == clerk_user_id)
     user = db.scalar(statement)
 
     if user is None:
