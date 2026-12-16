@@ -1,4 +1,3 @@
-
 """Embedding validation and artifact persistence for InvestorLens."""
 
 import json
@@ -19,13 +18,9 @@ def validate_embeddings(
 
     vectors = np.asarray(vectors)
 
-    count_matches = (
-        vectors.ndim == 2 and len(vectors) == len(chunks)
-    )
+    count_matches = vectors.ndim == 2 and len(vectors) == len(chunks)
 
-    dimensions_correct = (
-        vectors.ndim == 2 and vectors.shape[1] == expected_dim
-    )
+    dimensions_correct = vectors.ndim == 2 and vectors.shape[1] == expected_dim
 
     all_finite = bool(np.all(np.isfinite(vectors)))
 
