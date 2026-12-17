@@ -120,7 +120,7 @@ def test_process_document_success(
             if progress_callback:
                 progress_callback(1, 1)
 
-            return [SimpleNamespace(pdf_page=1)]
+            return [SimpleNamespace(pdf_page=1, text="Test report content")]
 
         def save_markdown(self, pages, output_path):
             output_path.write_text(
