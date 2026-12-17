@@ -515,3 +515,50 @@ def test_extract_financial_kpis_from_consolidated_pnl():
     )
 
     assert expenses_2025.value == Decimal(193955)
+
+
+def test_extract_infosys_split_year_headers_and_financial_kpis():
+    page = PageExtraction(
+        pdf_page=33,
+        printed_page=64,
+        section="Statutory Reports",
+        text="""
+(In ₹ crore)
+
+# Statement of Profit and Loss
+
+|**Particulars**|**Standalone**||**Consolidated**|||
+|---|---|---|---|---|---|
+||**For the year ended March**|**31,**|**For the year ended March**|**31,**|
+||**2026**|**2025**|**2026**|**2025**|
+|Revenue from operations|1,48,819|1,36,592|1,78,650|1,62,990|
+|Total expenses|1,15,200|1,05,712|1,41,272|1,28,566|
+|Profit before tax|38,757|35,441|39,995|37,608|
+|Profit after tax|29,211|25,568|29,474|26,750|
+""",
+    )
+
+    results = extract_financial_kpis([page])
+
+    assert results
+
+    revenue = [
+        item for item in results
+        if item.metric_key == "revenue_from_operations"
+    ]
+
+    assert len(revenue) == 4
+    assert any(
+        item.value == Decimal(148819)
+        and item.fiscal_period == "FY2026"
+        and item.reporting_basis == "standalone"
+        for item in revenue
+    )
+    assert any(
+        item.value == Decimal(178650)
+        and item.fiscal_period == "FY2026"
+        and item.reporting_basis == "consolidated"
+        for item in revenue
+    )
+    assert all(item.currency == "INR" for item in results)
+    assert all(item.unit == "crore" for item in results)
