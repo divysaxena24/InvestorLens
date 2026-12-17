@@ -93,3 +93,17 @@ export async function sendMessage(
     }
   )
 }
+
+export async function uploadDocument(
+  getToken: () => Promise<string | null>,
+  file: File
+) {
+  const formData = new FormData()
+  formData.append("file", file)
+
+  return apiRequest<Document>("/documents/upload", {
+    getToken,
+    method: "POST",
+    body: formData,
+  })
+}
