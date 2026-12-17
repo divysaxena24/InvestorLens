@@ -93,12 +93,19 @@ def test_list_documents_returns_only_current_users_documents(
 
 def test_get_document_success(client, db_session, test_user):
     document = create_document(db_session, test_user.id)
+    document.company_name = "Tata Consultancy Services Limited"
+    document.company_name_source_pdf_page = 129
+    db_session.commit()
 
     response = client.get(f"{BASE_URL}/{document.id}")
 
     assert response.status_code == 200
-    assert response.json()["id"] == str(document.id)
-    assert response.json()["filename"] == "annual-report.pdf"
+
+    data = response.json()
+    assert data["id"] == str(document.id)
+    assert data["filename"] == "annual-report.pdf"
+    assert data["company_name"] == "Tata Consultancy Services Limited"
+    assert data["company_name_source_pdf_page"] == 129
 
 
 def test_get_nonexistent_document_returns_404(client):
