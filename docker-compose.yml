@@ -19,7 +19,7 @@ services:
     environment:
       QDRANT_URL: http://qdrant:6333
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8001:8000"
     volumes:
       - backend_storage:/app/storage
       - huggingface_cache:/home/appuser/.cache/huggingface
@@ -42,7 +42,7 @@ services:
     env_file:
       - ./.env.docker
     ports:
-      - "127.0.0.1:3000:3000"
+     - "127.0.0.1:3002:3000"
     depends_on:
       - backend
     restart: unless-stopped
