@@ -218,22 +218,26 @@ def identify_fiscal_periods(text: str) -> list[str]:
     return years
 
 
-def identify_currency_and_unit(
-    text: str,
-) -> tuple[str | None, str | None]:
+def identify_currency_and_unit(text: str) -> tuple[str | None, str | None]:
     """Identify currency and reporting unit from explicit source evidence."""
     normalized = text.lower()
 
     currency = None
     unit = None
 
-    if any(marker in normalized for marker in ("₹", "â‚¹", "inr", "rs.", "rupee")):
+    if (
+        any(
+            marker in normalized
+            for marker in ("₹", "â‚¹", "Ã¢â€šÂ¹", "inr", "rs.", "rupee")
+        )
+        or re.search(r"\bin\s+`\s*crores?\b", normalized)
+    ):
         currency = "INR"
     elif "usd" in normalized:
         currency = "USD"
-    elif any(marker in normalized for marker in ("€", "â‚¬", "eur")):
+    elif any(marker in normalized for marker in ("€", "â‚¬", "Ã¢â€šÂ¬", "eur")):
         currency = "EUR"
-    elif any(marker in normalized for marker in ("£", "Â£", "gbp")):
+    elif any(marker in normalized for marker in ("£", "Â£", "Ã‚Â£", "gbp")):
         currency = "GBP"
 
     unit_patterns = (
