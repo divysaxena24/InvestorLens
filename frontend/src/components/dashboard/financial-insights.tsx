@@ -13,6 +13,16 @@ import {
   RefreshCw,
 } from "lucide-react"
 
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts"
+
 import type { Document } from "@/lib/chat-api"
 import {
   createAnalysisRun,
@@ -80,6 +90,81 @@ function getSnapshot(run: AnalysisRunDetail): AnalysisSnapshot | null {
   }
 
   return run.results as unknown as AnalysisSnapshot
+}
+
+const CHART_METRICS = [
+  "revenue_from_operations",
+  "profit_after_tax",
+  "operating_profit",
+] as const
+
+interface ChartPoint {
+  period: string
+  revenue_from_operations?: number
+  profit_after_tax?: number
+  operating_profit?: number
+}
+
+function buildTrendData(kpis: SourceKPI[]): ChartPoint[] {
+  const candidates = kpis.filter(
+    (kpi) =>
+      CHART_METRICS.includes(
+        kpi.metric_key as (typeof CHART_METRICS)[number]
+      ) && kpi.fiscal_period
+  )
+
+  // Exclude ambiguous duplicate metric-period records.
+  const counts = new Map<string, number>()
+
+  for (const kpi of candidates) {
+    const key = `${kpi.metric_key}:${kpi.fiscal_period}`
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+
+  const validKpis = candidates.filter((kpi) => {
+    const key = `${kpi.metric_key}:${kpi.fiscal_period}`
+
+    return (
+      counts.get(key) === 1 &&
+      !kpi.review_required &&
+      kpi.value !== null &&
+      kpi.value.trim() !== "" &&
+      Number.isFinite(Number(kpi.value))
+    )
+  })
+
+  const groups = new Set(
+    validKpis.map((kpi) =>
+      JSON.stringify([
+        kpi.reporting_basis,
+        kpi.currency,
+        kpi.unit,
+      ])
+    )
+  )
+
+  // Never mix consolidated/standalone or incompatible units.
+  if (groups.size !== 1) return []
+
+  const periods = new Map<string, ChartPoint>()
+
+  for (const kpi of validKpis) {
+    const period = kpi.fiscal_period!
+
+    const point = periods.get(period) ?? {
+      period,
+    }
+
+    point[
+      kpi.metric_key as keyof Omit<ChartPoint, "period">
+    ] = Number(kpi.value)
+
+    periods.set(period, point)
+  }
+
+  return Array.from(periods.values()).sort((a, b) =>
+    a.period.localeCompare(b.period)
+  )
 }
 
 function formatValue(
@@ -232,7 +317,6 @@ export function FinancialInsights({ documents }: FinancialInsightsProps) {
     ? selectedDocumentId
     : processedDocuments[0]?.id ?? ""
 
-  // Fetch saved history when the active report changes.
   useEffect(() => {
     let cancelled = false
 
@@ -240,6 +324,7 @@ export function FinancialInsights({ documents }: FinancialInsightsProps) {
       if (!activeDocumentId) {
         setHistory([])
         setSelectedRun(null)
+        setLoading(false)
         return
       }
 
@@ -366,6 +451,7 @@ export function FinancialInsights({ documents }: FinancialInsightsProps) {
   }
 
   const snapshot = selectedRun ? getSnapshot(selectedRun) : null
+  const trendData = snapshot ? buildTrendData(snapshot.kpis) : []
 
   return (
     <section className="rounded-lg border border-border/70 bg-card p-6 shadow-xs">
@@ -502,6 +588,67 @@ export function FinancialInsights({ documents }: FinancialInsightsProps) {
             </select>
           </div>
 
+          {/* Financial Trends */}
+          <div>
+            <h3 className="mb-3 text-sm font-semibold text-foreground">
+              Financial Trends
+            </h3>
+
+            {trendData.length === 0 ? (
+              <p className="rounded-md border border-border/60 p-4 text-xs text-muted-foreground">
+                No validated, compatible financial figures are available for
+                charting. Check the report&apos;s extracted values and review
+                status.
+              </p>
+            ) : (
+              <div className="space-y-6">
+                {CHART_METRICS.map((metric) => {
+                  const data = trendData.filter(
+                    (point) => point[metric] !== undefined
+                  )
+
+                  if (data.length === 0) return null
+
+                  return (
+                    <div
+                      key={metric}
+                      className="rounded-md border border-border/60 p-4"
+                    >
+                      <h4 className="mb-4 text-sm font-medium text-foreground">
+                        {formatLabel(metric)}
+                      </h4>
+
+                      <div className="h-64 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart data={data}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="period" fontSize={11} />
+                            <YAxis fontSize={11} />
+                            <Tooltip
+                              formatter={(value) => [
+                                Number(value).toLocaleString("en-IN"),
+                                formatLabel(metric),
+                              ]}
+                            />
+                            <Line
+                              type="monotone"
+                              dataKey={metric}
+                              stroke="#2563eb"
+                              strokeWidth={2}
+                              dot={{ r: 4 }}
+                              connectNulls={false}
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Financial Ratios */}
           <div>
             <h3 className="mb-3 text-sm font-semibold text-foreground">
               Financial Ratios
@@ -523,6 +670,7 @@ export function FinancialInsights({ documents }: FinancialInsightsProps) {
             )}
           </div>
 
+          {/* Year-over-Year Growth */}
           <div>
             <h3 className="mb-3 text-sm font-semibold text-foreground">
               Year-over-Year Growth
@@ -544,6 +692,7 @@ export function FinancialInsights({ documents }: FinancialInsightsProps) {
             )}
           </div>
 
+          {/* Detected Anomalies */}
           <div>
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
               <AlertCircle className="size-4" />
