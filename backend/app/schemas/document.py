@@ -13,6 +13,7 @@ class DocumentResponse(BaseModel):
     mime_type: str
     file_size_bytes: int
     company_name: str | None = None
+    company_name_source_pdf_page: int | None = None
     report_period: str | None = None
     status: str
     created_at: datetime
