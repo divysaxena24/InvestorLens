@@ -63,6 +63,10 @@ class Document(Base):
         String(255),
         nullable=True,
     )
+  
+    company_name_source_pdf_page: Mapped[int | None] = mapped_column(
+        nullable=True,
+    )
 
     report_period: Mapped[str | None] = mapped_column(
         String(100),
