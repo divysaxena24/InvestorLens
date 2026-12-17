@@ -1,3 +1,4 @@
+
 """Background processing for uploaded financial documents."""
 
 import logging
@@ -15,6 +16,7 @@ from app.ingestion.artifacts import (
     validate_embeddings,
 )
 from app.ingestion.chunker import SemanticChunker
+from app.ingestion.company_extractor import extract_company_identity
 from app.ingestion.embeddings import EmbeddingGenerator
 from app.ingestion.extractor import PDFExtractionPipeline
 from app.ingestion.kpi_extractor import extract_financial_kpis
@@ -60,7 +62,7 @@ def _process_document(
     chunker: SemanticChunker | None = None,
     embedding_generator: EmbeddingGenerator | None = None,
 ) -> None:
-    """Extract, chunk, embed, validate, and persist a document."""
+    """Extract, chunk, embed, and persist a document."""
 
     db = SessionLocal()
     total_start = time.perf_counter()
@@ -108,6 +110,27 @@ def _process_document(
 
         if not pages:
             raise ValueError("No pages could be extracted from the PDF")
+
+        # Extract company identity from explicit report labels.
+        company_identity = extract_company_identity(pages)
+
+        if company_identity.company_name:
+            logger.info(
+                "Document %s: identified company %s on PDF page %s",
+                document_id,
+                company_identity.company_name,
+                company_identity.source_pdf_page,
+            )
+        elif company_identity.ambiguous:
+            logger.warning(
+                "Document %s: company identity is ambiguous",
+                document_id,
+            )
+        else:
+            logger.info(
+                "Document %s: no explicit company identity found",
+                document_id,
+            )
 
         # Extract financial KPIs from native PDF pages.
         kpi_results = None
@@ -265,7 +288,7 @@ def _process_document(
             time.perf_counter() - stage_start,
         )
 
-        # Stage 7: Persist extracted KPIs and mark document processed.
+        # Stage 7: Persist extracted KPIs and company identity.
         stage_start = time.perf_counter()
 
         logger.info(
@@ -301,6 +324,14 @@ def _process_document(
                     )
                     for item in kpi_results
                 ]
+            )
+
+        # Save only a reliably identified company.
+        # Preserve previously verified identity if no reliable match is found.
+        if company_identity.company_name is not None:
+            document.company_name = company_identity.company_name
+            document.company_name_source_pdf_page = (
+                company_identity.source_pdf_page
             )
 
         document.status = "processed"
