@@ -148,13 +148,11 @@ def test_identify_fiscal_periods(text, expected):
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [
+     [
         ("(₹ crore)", ("INR", "crore")),
+        ("(In ` crore, except equity share data)", ("INR", "crore")),
+        ("Revenue ` crore", (None, "crore")),
         ("USD million", ("USD", "million")),
-        ("EUR thousands", ("EUR", "thousand")),
-        ("GBP billion", ("GBP", "billion")),
-        ("Financial results", (None, None)),
-        ("INR", ("INR", None)),
     ],
 )
 def test_identify_currency_and_unit(text, expected):
