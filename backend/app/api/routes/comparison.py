@@ -35,9 +35,7 @@ def compare_reports(
     ]
 
     unprocessed = [
-        document.filename
-        for document in documents
-        if document.status != "processed"
+        document.filename for document in documents if document.status != "processed"
     ]
 
     if unprocessed:
