@@ -15,9 +15,11 @@ InvestorLens 2.0 transforms long, complex corporate financial documents (e.g., 3
 - **Dense Vector Embedding & Validation**: Normalized 384-dimensional dense vectors generated via `sentence-transformers/all-MiniLM-L6-v2` with automated checks for count, dimensionality, finiteness, unit L2 norms, unique chunk IDs, and metadata preservation, persisted as compressed NumPy (`.npz`) and JSON artifacts.
 - **Qdrant Vector Store & Ownership-Filtered Retrieval**: Dedicated `investorlens_chunks` collection (384-dim cosine similarity) with deterministic UUIDv5 point IDs, full page/quality metadata payloads, and `user_id`/`document_id`-scoped vector search.
 - **Evidence-Grounded Financial Chat (RAG)**: Scope-guarded financial Q&A (`app/llm/` + `chat_service.py`) powered by Groq (`openai/gpt-oss-20b`), formatting retrieved chunks as `[Sn]` sources and verifying every citation before returning or persisting answers.
-- **Authenticated Document & Chat APIs**: FastAPI `/api/v1/documents` and `/api/v1/chat` endpoints protected by Clerk JWT verification (JWKS), per-user ownership enforcement, 25 MB PDF signature validation, and thread-safe background document processing with stage-level diagnostic logging.
-- **PostgreSQL Persistence**: SQLAlchemy 2.x data models for `users`, `documents`, `conversations`, and `messages` (including JSONB citation storage).
-- **Next.js Web Application & Clerk Auth**: Next.js 16 App Router workspace with Tailwind CSS v4, shadcn/ui components, Clerk sign-in/sign-up flows, route protection middleware (`src/proxy.ts`), and a responsive Financial Research Dashboard shell.
+- **Deterministic Company Identity & KPI Extraction**: Extracts explicit company identity labels (`company_extractor.py`) and structured financial KPIs (`kpi_extractor.py`) with fiscal period, reporting basis, currency, unit, and source page provenance.
+- **Deterministic Financial Analysis Engine & History**: Computes standard financial ratios, year-over-year (YoY) growth, and anomaly flags (`financial_engine.py`) with persisted `analysis_runs` snapshots (`analysis_history_service.py`).
+- **Authenticated Document, KPI & Chat APIs**: FastAPI `/api/v1/documents`, `/api/v1/documents/{id}/kpis|analysis|analysis-runs`, and `/api/v1/chat` endpoints protected by Clerk JWT verification (JWKS), per-user ownership enforcement, 25 MB PDF signature validation, and thread-safe background processing.
+- **PostgreSQL Persistence**: SQLAlchemy 2.x data models for `users`, `documents`, `financial_kpis`, `analysis_runs`, `conversations`, and `messages` (including JSONB citation storage).
+- **Next.js Web Application & Clerk Auth**: Next.js 16 App Router workspace with Tailwind CSS v4, shadcn/ui components, Clerk sign-in/sign-up flows, route protection middleware (`src/proxy.ts`), and live `/dashboard`, `/dashboard/reports`, and `/dashboard/chat` pages.
 
 ---
 
@@ -25,14 +27,15 @@ InvestorLens 2.0 transforms long, complex corporate financial documents (e.g., 3
 
 | Component | Technology | Status / Description |
 | :--- | :--- | :--- |
-| **Backend API** | Python 3.12, FastAPI, Uvicorn | Async REST API with health checks, `/api/v1/documents` & `/api/v1/chat` |
+| **Backend API** | Python 3.12, FastAPI, Uvicorn | Async REST API with CORS, `/api/v1/documents`, `/kpis`, `/analysis` & `/chat` |
 | **Authentication** | Clerk (`@clerk/nextjs`, `PyJWT[crypto]`) | Frontend auth UI/middleware + backend JWKS JWT verification & user sync |
 | **PDF Extraction & OCR** | PyMuPDF (`pymupdf4llm`), RapidOCR ONNX | Native Markdown extraction (`use_ocr=False`) & targeted fallback OCR |
 | **Chunking & Embeddings** | Custom `SemanticChunker`, `sentence-transformers` | Structure-aware chunking & `all-MiniLM-L6-v2` (384-dim) vectors |
+| **Financial Engine** | `company_extractor`, `kpi_extractor`, `financial_engine` | Deterministic identity, KPI extraction, ratios, YoY growth & anomalies |
 | **Vector Storage** | Qdrant (`qdrant-client`) | `investorlens_chunks` cosine collection, UUIDv5 upserts & filtered search |
 | **LLM Reasoning & RAG** | Groq SDK (`openai/gpt-oss-20b`), Custom Citation Verifier | Scope guard, `[Sn]` evidence retrieval & citation verification |
-| **Relational Storage** | PostgreSQL 17, SQLAlchemy 2, Psycopg 3 | Users, documents, conversations, and messages persistence |
-| **Frontend** | Next.js 16.4, React 19, TypeScript, Tailwind CSS v4, shadcn/ui | Landing page, auth routes, and dashboard workspace UI |
+| **Relational Storage** | PostgreSQL 17, SQLAlchemy 2, Psycopg 3 | Users, documents, financial KPIs, analysis runs, conversations & messages |
+| **Frontend** | Next.js 16.4, React 19, TypeScript, Tailwind CSS v4, shadcn/ui | Landing page, auth routes, dashboard, reports upload & AI chat UI |
 | **Infrastructure** | Docker Compose | Local `qdrant/qdrant` and `postgres:17-alpine` services |
 | **Financial & Hybrid Modules** | `analyst/`, `financial/`, `retrieval/` | Planned / in-progress extension scaffolds |
 
@@ -46,7 +49,8 @@ InvestorLens/
 │   ├── app/
 │   │   ├── api/routes/
 │   │   │   ├── chat.py                # Authenticated conversation & financial chat routes
-│   │   │   └── documents.py           # Authenticated document upload, list, get, delete routes
+│   │   │   ├── documents.py           # Authenticated document upload, list, get, delete routes
+│   │   │   └── financial_kpis.py      # Document KPIs, financial analysis & analysis-runs routes
 │   │   ├── core/
 │   │   │   ├── authorization.py       # Document & conversation ownership access control
 │   │   │   ├── config.py              # Pydantic settings (Clerk, Qdrant, Groq)
@@ -57,9 +61,11 @@ InvestorLens/
 │   │   ├── ingestion/
 │   │   │   ├── artifacts.py           # Embedding validation & .npz / JSON persistence
 │   │   │   ├── chunker.py             # Structure-aware semantic chunker
+│   │   │   ├── company_extractor.py   # Deterministic company identity extractor
 │   │   │   ├── compare.py             # Native vs OCR diff & discrepancy checker
 │   │   │   ├── embeddings.py          # Dense vector embedding generator
 │   │   │   ├── extractor.py           # End-to-end PDF extraction pipeline
+│   │   │   ├── kpi_extractor.py       # Deterministic financial KPI extractor
 │   │   │   ├── metadata.py            # Header/footer metadata & page offset extractor
 │   │   │   ├── models.py              # Ingestion dataclasses (PageExtraction, DocumentChunk, etc.)
 │   │   │   ├── quality.py             # Extraction quality heuristics & anomaly flags
@@ -70,12 +76,15 @@ InvestorLens/
 │   │   │   ├── prompts.py             # Financial analyst system & user prompt builders
 │   │   │   ├── retrieval.py           # Query embedding & Qdrant evidence retrieval
 │   │   │   └── scope.py               # Financial vs non-financial scope classifier
-│   │   ├── models/                    # SQLAlchemy models (user, document, conversation, message)
+│   │   ├── models/                    # SQLAlchemy models (user, document, financial_kpi, analysis_run, conversation, message)
 │   │   ├── schemas/                   # Pydantic request/response schemas
 │   │   ├── services/
-│   │   │   ├── chat_service.py        # End-to-end evidence-grounded Q&A orchestration
-│   │   │   ├── document_processor.py  # Background extraction, chunking, embedding & Qdrant worker
-│   │   │   └── file_storage.py        # PDF validation (25 MB limit, %PDF- header) & UUID storage
+│   │   │   ├── analysis_history_service.py   # Persisted financial analysis run snapshots
+│   │   │   ├── chat_service.py               # End-to-end evidence-grounded Q&A orchestration
+│   │   │   ├── document_processor.py         # Background extraction, chunking, embedding, KPI & Qdrant worker
+│   │   │   ├── file_storage.py               # PDF validation (25 MB limit, %PDF- header) & UUID storage
+│   │   │   ├── financial_analysis_service.py # Document-level KPI aggregation & analysis
+│   │   │   └── financial_engine.py           # Deterministic ratios, YoY growth & anomaly engine
 │   │   ├── vectorstore/
 │   │   │   ├── client.py              # QdrantClient factory
 │   │   │   ├── collections.py         # Qdrant collection setup (investorlens_chunks)
@@ -90,12 +99,15 @@ InvestorLens/
 │   │   └── processed/                 # Extracted Markdown, CSV audits & compressed embeddings
 │   ├── scripts/                       # Extraction, OCR, embedding, Qdrant & diagnostic scripts
 │   ├── storage/                       # Runtime uploaded PDFs & per-document processed artifacts
-│   ├── tests/                         # Pytest suite (100 tests across 15 test modules)
+│   ├── tests/                         # Pytest suite (231 tests across 22 test modules)
 │   └── pyproject.toml                 # Backend dependencies managed with uv
 ├── frontend/
 │   ├── src/
 │   │   ├── app/
-│   │   │   ├── dashboard/page.tsx     # Protected financial research workspace UI
+│   │   │   ├── dashboard/
+│   │   │   │   ├── page.tsx           # Protected financial research workspace overview
+│   │   │   │   ├── reports/page.tsx   # PDF upload & report management page
+│   │   │   │   └── chat/page.tsx      # AI Analyst conversation & citation-backed chat UI
 │   │   │   ├── sign-in/[[...sign-in]]/
 │   │   │   ├── sign-up/[[...sign-up]]/
 │   │   │   ├── layout.tsx             # Root layout with ClerkProvider & typography
@@ -103,6 +115,7 @@ InvestorLens/
 │   │   ├── components/
 │   │   │   ├── dashboard/             # Sidebar, header, metric cards, recent reports, insights
 │   │   │   └── ui/                    # Reusable shadcn/ui primitives
+│   │   ├── lib/                       # Backend API clients (api.ts, chat-api.ts, dashboard-api.ts)
 │   │   └── proxy.ts                   # Clerk middleware protecting /dashboard routes
 │   └── package.json                   # Next.js 16, React 19, Tailwind CSS v4, Clerk
 ├── docs/
