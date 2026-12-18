@@ -4,7 +4,6 @@ from uuid import uuid4
 from app.models.document import Document
 from app.models.financial_kpi import FinancialKPI
 
-
 BASE_URL = "/api/v1/comparison"
 
 
@@ -46,9 +45,7 @@ def create_kpi(db_session, document, value, currency="INR", unit="crore"):
     return kpi
 
 
-def test_comparison_returns_compatible_values(
-    client, db_session, test_user
-):
+def test_comparison_returns_compatible_values(client, db_session, test_user):
     first = create_document(db_session, test_user.id, "Company A")
     second = create_document(db_session, test_user.id, "Company B")
 
@@ -72,13 +69,10 @@ def test_comparison_returns_compatible_values(
     )
 
     assert revenue["compatibility_status"] == "comparable"
-    assert {
-    	Decimal(item["value"])
-    	for item in revenue["values"]
-	} == {
-    	Decimal("1000"),
-    	Decimal("1500"),
-      }
+    assert {Decimal(item["value"]) for item in revenue["values"]} == {
+        Decimal(1000),
+        Decimal(1500),
+    }
 
 
 def test_comparison_rejects_other_users_document(
@@ -95,9 +89,7 @@ def test_comparison_rejects_other_users_document(
     assert response.status_code == 404
 
 
-def test_comparison_flags_incompatible_currency(
-    client, db_session, test_user
-):
+def test_comparison_flags_incompatible_currency(client, db_session, test_user):
     first = create_document(db_session, test_user.id, "Company A")
     second = create_document(db_session, test_user.id, "Company B")
 
@@ -115,9 +107,7 @@ def test_comparison_flags_incompatible_currency(
     assert metric["compatibility_status"] == "incompatible_metadata"
 
 
-def test_comparison_rejects_duplicate_document_ids(
-    client, db_session, test_user
-):
+def test_comparison_rejects_duplicate_document_ids(client, db_session, test_user):
     document = create_document(db_session, test_user.id, "Company A")
 
     response = client.post(
