@@ -13,6 +13,7 @@ from app.core.authorization import (
     get_owned_document,
 )
 from app.core.deps import get_current_user
+from app.core.rate_limiter import rate_limit
 from app.db.database import get_db
 from app.models.conversation import Conversation
 from app.models.message import Message
@@ -89,6 +90,7 @@ def list_conversations(
     "/conversations/{conversation_id}/messages",
     response_model=MessageResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(max_requests=30, window_seconds=60))],
 )
 def send_message(
     conversation_id: UUID,
