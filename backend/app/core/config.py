@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     CLERK_ISSUER: str
 
     QDRANT_URL: str = "http://localhost:6333"
+    REDIS_URL: str = "redis://localhost:6379/0"
     QDRANT_COLLECTION: str = "investorlens_chunks"
 
     GROQ_API_KEY: str
