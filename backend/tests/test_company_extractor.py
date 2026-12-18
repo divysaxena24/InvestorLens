@@ -1,4 +1,3 @@
-
 from app.ingestion.company_extractor import extract_company_identity
 from app.ingestion.models import PageExtraction
 
