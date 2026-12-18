@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -130,9 +129,7 @@ def _serialize_calculation(
                 pass
 
         source_periods = [
-            period
-            for period in (current_period, previous_period)
-            if period is not None
+            period for period in (current_period, previous_period) if period is not None
         ]
 
         data["source_kpis"] = [
