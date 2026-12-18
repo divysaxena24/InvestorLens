@@ -1,4 +1,3 @@
-
 """Background processing for uploaded financial documents."""
 
 import logging
@@ -330,9 +329,7 @@ def _process_document(
         # Preserve previously verified identity if no reliable match is found.
         if company_identity.company_name is not None:
             document.company_name = company_identity.company_name
-            document.company_name_source_pdf_page = (
-                company_identity.source_pdf_page
-            )
+            document.company_name_source_pdf_page = company_identity.source_pdf_page
 
         document.status = "processed"
         db.commit()
