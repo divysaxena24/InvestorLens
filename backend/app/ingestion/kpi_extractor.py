@@ -225,13 +225,10 @@ def identify_currency_and_unit(text: str) -> tuple[str | None, str | None]:
     currency = None
     unit = None
 
-    if (
-        any(
-            marker in normalized
-            for marker in ("₹", "â‚¹", "Ã¢â€šÂ¹", "inr", "rs.", "rupee")
-        )
-        or re.search(r"\bin\s+`\s*crores?\b", normalized)
-    ):
+    if any(
+        marker in normalized
+        for marker in ("₹", "â‚¹", "Ã¢â€šÂ¹", "inr", "rs.", "rupee")
+    ) or re.search(r"\bin\s+`\s*crores?\b", normalized):
         currency = "INR"
     elif "usd" in normalized:
         currency = "USD"
@@ -267,8 +264,8 @@ def identify_table_period_columns(
 
     has_split_year_header = (
         "year ended" in combined_context
-         and re.search(r"\bmar(?:ch)?\b", combined_context) is not None
-         and re.search(r"\b31\b", combined_context) is not None
+        and re.search(r"\bmar(?:ch)?\b", combined_context) is not None
+        and re.search(r"\b31\b", combined_context) is not None
     )
 
     for index, cell in enumerate(header_cells):
@@ -430,7 +427,6 @@ def map_financial_table_headers(
     }
 
 
-
 def extract_financial_kpis(
     pages: list[PageExtraction],
 ) -> list[KPIExtractionResult]:
@@ -441,17 +437,17 @@ def extract_financial_kpis(
         lines = page.text.splitlines()
 
         heading_index = next(
-	    (
-        	index
-	        for index, line in enumerate(lines)
-        	if (
-	            line.strip().startswith("#")
-        	    and "statement of profit and loss" in line.lower()
-	            and "contd." not in line.lower()
-        	)
-	    ),
-	    None,
-	)
+            (
+                index
+                for index, line in enumerate(lines)
+                if (
+                    line.strip().startswith("#")
+                    and "statement of profit and loss" in line.lower()
+                    and "contd." not in line.lower()
+                )
+            ),
+            None,
+        )
 
         if heading_index is None:
             continue
@@ -496,28 +492,17 @@ def extract_financial_kpis(
         basis_columns = header_map["basis_columns"]
 
         if not basis_columns and page_basis:
-            basis_columns = {
-                index: page_basis
-                for index in period_columns
-            }
+            basis_columns = {index: page_basis for index in period_columns}
 
-        header_context = " ".join(
-            " | ".join(row)
-            for row in header_rows
-        )
+        header_context = " ".join(" | ".join(row) for row in header_rows)
 
         # Include nearby page text because currency and unit declarations
         # commonly appear above the financial table.
         page_context = " ".join(
-            lines[
-                max(0, heading_index - 5):
-                min(len(lines), heading_index + 12)
-            ]
+            lines[max(0, heading_index - 5) : min(len(lines), heading_index + 12)]
         )
 
-        currency, unit = identify_currency_and_unit(
-            f"{page_context} {header_context}"
-        )
+        currency, unit = identify_currency_and_unit(f"{page_context} {header_context}")
 
         for cells, original_line in data_rows:
             extracted = extract_kpi_row(
@@ -544,22 +529,17 @@ def extract_financial_kpis(
                         raw_value=raw_value,
                         currency=currency,
                         unit=(
-                            "per share"
-                            if metric_key == "earnings_per_share"
-                            else unit
+                            "per share" if metric_key == "earnings_per_share" else unit
                         ),
                         fiscal_period=item["fiscal_period"],
-                        reporting_basis=(
-                            item["reporting_basis"] or page_basis
-                        ),
+                        reporting_basis=(item["reporting_basis"] or page_basis),
                         source_pdf_page=page.pdf_page,
                         source_printed_page=page.printed_page,
                         source_section=page.section,
                         source_text=f"{header_context}\n{original_line}",
                         extraction_method="deterministic",
                         review_required=(
-                            item["review_required"]
-                            or page.review_required
+                            item["review_required"] or page.review_required
                         ),
                     )
                 )
