@@ -148,7 +148,7 @@ def test_identify_fiscal_periods(text, expected):
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-     [
+    [
         ("(₹ crore)", ("INR", "crore")),
         ("(In ` crore, except equity share data)", ("INR", "crore")),
         ("Revenue ` crore", (None, "crore")),
@@ -540,10 +540,7 @@ def test_extract_infosys_split_year_headers_and_financial_kpis():
 
     assert results
 
-    revenue = [
-        item for item in results
-        if item.metric_key == "revenue_from_operations"
-    ]
+    revenue = [item for item in results if item.metric_key == "revenue_from_operations"]
 
     assert len(revenue) == 4
     assert any(
