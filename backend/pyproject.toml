@@ -30,6 +30,7 @@ dependencies = [
     "sentence-transformers>=6.3.0",
     "sqlalchemy>=2.1.9",
     "uvicorn[standard]>=0.54.0",
+    "redis>=8.2.1",
 ]
 
 [project.scripts]
