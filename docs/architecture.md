@@ -7,14 +7,15 @@ InvestorLens 2.0 is a full-stack financial document intelligence and Retrieval-A
 ## High-Level System Overview
 
 ```text
-Next.js 16 Frontend (Clerk Auth + Dashboard UI)
-        │  Bearer JWT (Clerk RS256)
+Next.js 16 Frontend (Clerk Auth + Dashboard, Reports & AI Chat UI)
+        │  Bearer JWT (Clerk RS256) + CORS
         ▼
-FastAPI Backend (/api/v1/documents, /api/v1/chat)
+FastAPI Backend (/api/v1/documents, /api/v1/chat, /api/v1/documents/*/kpis|analysis)
         ├── Auth & Ownership: Clerk JWKS verification (app/core/security.py, deps.py, authorization.py)
-        ├── Relational DB: PostgreSQL 17 + SQLAlchemy 2 (users, documents, conversations, messages)
+        ├── Relational DB: PostgreSQL 17 + SQLAlchemy 2 (users, documents, financial_kpis, analysis_runs, conversations, messages)
         ├── File Storage: Local UUID-keyed PDF uploads & processed artifacts (backend/storage/)
         ├── Vector Store: Qdrant (investorlens_chunks, 384-dim cosine similarity)
+        ├── Financial Engine: Deterministic ratio, YoY growth & anomaly analysis (app/services/financial_engine.py)
         └── LLM Inference: Groq API (openai/gpt-oss-20b default)
 ```
 
@@ -32,7 +33,17 @@ When a user uploads a PDF via `POST /api/v1/documents/upload`:
    - **Stage 4 — Validation (`app/ingestion/artifacts.py`)**: Verifies vector count, 384-dim shape, finiteness, unit L2 norms, unique chunk IDs, and metadata integrity.
    - **Stage 5 — Artifact Persistence (`app/ingestion/artifacts.py`)**: Saves compressed `document_vectors.npz` and `document_chunks.json`.
    - **Stage 6 — Qdrant Ingestion (`app/vectorstore/ingestion.py`)**: Upserts deterministic UUIDv5 points into `investorlens_chunks` with `user_id`, `document_id`, and provenance metadata payloads.
-   - **Stage 7 — Status Commit**: Marks the document `processed` (or `failed` on exception).
+   - **Stage 7 — Company Identity & Financial KPI Extraction (`app/ingestion/company_extractor.py`, `app/ingestion/kpi_extractor.py`)**: Deterministically extracts explicit company identity labels (and source PDF page) plus structured financial KPIs (revenue, expenses, operating profit, EBIT, PBT, PAT, EPS, assets, liabilities) into PostgreSQL (`financial_kpis`).
+   - **Stage 8 — Status Commit**: Marks the document `processed` (or `failed` on exception).
+
+---
+
+## Deterministic Financial Engine & Analysis Runs
+
+Exposed via `/api/v1/documents/{document_id}/kpis`, `/analysis`, and `/analysis-runs`:
+
+- **Financial Engine (`app/services/financial_engine.py`, `financial_analysis_service.py`)**: Validates reporting basis, currency, unit, fiscal period, and `review_required` flags before computing standard financial ratios, year-over-year (YoY) growth, and anomaly detections.
+- **Analysis History (`app/services/analysis_history_service.py`, `app/models/analysis_run.py`)**: Persists immutable snapshots of financial analysis runs for historical auditing and comparison.
 
 ---
 
