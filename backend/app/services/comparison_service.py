@@ -1,5 +1,4 @@
 from collections import defaultdict
-from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -7,10 +6,10 @@ from sqlalchemy.orm import Session
 from app.models.document import Document
 from app.models.financial_kpi import FinancialKPI
 from app.schemas.comparison import (
+    CompanyComparisonResponse,
     ComparisonDocument,
     ComparisonMetric,
     ComparisonValue,
-    CompanyComparisonResponse,
 )
 
 
@@ -30,15 +29,12 @@ def compare_company_reports(
     grouped = defaultdict(list)
 
     for record in records:
-        grouped[
-            (record.metric_key, record.fiscal_period, record.document_id)
-        ].append(record)
+        grouped[(record.metric_key, record.fiscal_period, record.document_id)].append(
+            record
+        )
 
     metric_periods = sorted(
-        {
-            (record.metric_key, record.fiscal_period)
-            for record in records
-        },
+        {(record.metric_key, record.fiscal_period) for record in records},
         key=lambda item: (item[0], item[1] or ""),
     )
 
@@ -128,9 +124,8 @@ def compare_company_reports(
                 )
             )
 
-        all_values_valid = (
-            len(values) == len(documents)
-            and all(value.status == "valid" for value in values)
+        all_values_valid = len(values) == len(documents) and all(
+            value.status == "valid" for value in values
         )
 
         if all_values_valid and len(set(valid_metadata)) == 1:
@@ -145,11 +140,7 @@ def compare_company_reports(
             compatibility_status = "incomplete"
 
         first_record = next(
-            (
-                record
-                for record in records
-                if record.metric_key == metric_key
-            ),
+            (record for record in records if record.metric_key == metric_key),
             None,
         )
 
@@ -157,9 +148,7 @@ def compare_company_reports(
             ComparisonMetric(
                 metric_key=metric_key,
                 metric_label=(
-                    first_record.metric_label
-                    if first_record
-                    else metric_key
+                    first_record.metric_label if first_record else metric_key
                 ),
                 fiscal_period=fiscal_period,
                 values=values,
