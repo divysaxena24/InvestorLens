@@ -19,12 +19,19 @@ frontend/src/
 ├── app/
 │   ├── layout.tsx                   # Root layout with ClerkProvider & Google fonts
 │   ├── page.tsx                     # Landing page with conditional Sign In / Sign Up / Dashboard controls
-│   ├── dashboard/page.tsx           # Protected Financial Research Workspace UI
+│   ├── dashboard/
+│   │   ├── page.tsx                 # Protected Financial Research Workspace overview
+│   │   ├── reports/page.tsx         # PDF upload & report management page
+│   │   └── chat/page.tsx            # AI Analyst conversation & citation-backed chat UI
 │   ├── sign-in/[[...sign-in]]/      # Clerk SignIn route
 │   └── sign-up/[[...sign-up]]/      # Clerk SignUp route
 ├── components/
 │   ├── dashboard/                   # Sidebar, header, metric cards, recent reports, insights
 │   └── ui/                          # Reusable shadcn/ui primitives
+├── lib/
+│   ├── api.ts                       # Authenticated fetch wrapper for FastAPI backend
+│   ├── chat-api.ts                  # Documents, conversations & chat messages API client
+│   └── dashboard-api.ts             # Dashboard metrics, KPIs & financial analysis API client
 └── proxy.ts                         # Clerk middleware protecting /dashboard routes
 ```
 
