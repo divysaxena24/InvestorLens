@@ -1,4 +1,3 @@
-
 """Deterministic company identity extraction from explicit report labels."""
 
 from __future__ import annotations
@@ -89,9 +88,7 @@ def extract_company_identity(
         return CompanyIdentity(None, None)
 
     highest_priority = max(item[0] for item in candidates)
-    strongest = [
-        item for item in candidates if item[0] == highest_priority
-    ]
+    strongest = [item for item in candidates if item[0] == highest_priority]
 
     unique_names = {item[1].casefold() for item in strongest}
 
