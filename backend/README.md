@@ -37,7 +37,8 @@ backend/
 ├── app/
 │   ├── api/routes/
 │   │   ├── documents.py       # /api/v1/documents (upload, list, get, delete)
-│   │   └── chat.py            # /api/v1/chat (conversations & grounded messages)
+│   │   ├── chat.py            # /api/v1/chat (conversations & grounded messages)
+│   │   └── financial_kpis.py  # /api/v1/documents/{id}/kpis, /analysis & /analysis-runs
 │   ├── core/
 │   │   ├── authorization.py   # Document & conversation ownership checks
 │   │   ├── config.py          # Pydantic settings (Clerk, Qdrant, Groq)
@@ -48,9 +49,11 @@ backend/
 │   ├── ingestion/
 │   │   ├── artifacts.py       # Embedding validation & .npz / JSON persistence
 │   │   ├── chunker.py         # Structure-aware semantic chunker
+│   │   ├── company_extractor.py  # Deterministic company identity extractor
 │   │   ├── compare.py         # Non-destructive native-vs-OCR diff checker
 │   │   ├── embeddings.py      # Dense vector embedding generator
 │   │   ├── extractor.py       # Native extraction & selective OCR coordinator
+│   │   ├── kpi_extractor.py   # Deterministic financial KPI table/metric extractor
 │   │   ├── metadata.py        # Spatial header/footer metadata extractor
 │   │   ├── models.py          # PageExtraction, DocumentChunk, PageComparison
 │   │   ├── quality.py         # Quality heuristic checker & anomaly detection
@@ -61,24 +64,27 @@ backend/
 │   │   ├── prompts.py         # Financial analyst system & user prompt builders
 │   │   ├── retrieval.py       # Query embedding & Qdrant evidence retrieval
 │   │   └── scope.py           # Financial vs non-financial question classifier
-│   ├── models/                # SQLAlchemy models (user, document, conversation, message)
-│   ├── schemas/               # Pydantic schemas (user, document, conversation, message)
+│   ├── models/                # SQLAlchemy models (user, document, financial_kpi, analysis_run, conversation, message)
+│   ├── schemas/               # Pydantic schemas (user, document, financial_kpi, analysis_run, conversation, message)
 │   ├── services/
-│   │   ├── chat_service.py    # End-to-end financial Q&A orchestration
-│   │   ├── document_processor.py  # Thread-safe background ingestion worker
-│   │   └── file_storage.py    # PDF validation (25 MB limit, %PDF-) & UUID storage
+│   │   ├── analysis_history_service.py   # Persisted financial analysis run snapshots
+│   │   ├── chat_service.py               # End-to-end financial Q&A orchestration
+│   │   ├── document_processor.py         # Thread-safe background ingestion worker
+│   │   ├── file_storage.py               # PDF validation (25 MB limit, %PDF-) & UUID storage
+│   │   ├── financial_analysis_service.py # Document-level KPI aggregation & analysis
+│   │   └── financial_engine.py           # Deterministic ratios, YoY growth & anomaly engine
 │   ├── vectorstore/
 │   │   ├── client.py          # QdrantClient factory
 │   │   ├── collections.py     # Qdrant collection setup (investorlens_chunks)
 │   │   ├── ingestion.py       # Deterministic UUIDv5 point upserts
 │   │   └── retrieval.py       # Ownership-filtered Qdrant vector search
-│   └── main.py                # FastAPI app initialization, logging & routers
+│   └── main.py                # FastAPI app initialization, CORS, logging & routers
 ├── data/
 │   ├── raw/                   # Source documents
 │   └── processed/             # CLI extraction outputs, quality reports & embeddings
-├── scripts/                   # Standalone extraction, OCR, embedding & Qdrant scripts
+├── scripts/                   # Extraction, OCR, embedding, Qdrant & backfill scripts
 ├── storage/                   # Runtime uploaded PDFs & per-document processed artifacts
-├── tests/                     # Pytest suite (15 test modules)
+├── tests/                     # Pytest suite (22 test modules)
 └── pyproject.toml             # Python 3.12 dependencies managed with uv
 ```
 
