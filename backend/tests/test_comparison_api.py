@@ -72,10 +72,13 @@ def test_comparison_returns_compatible_values(
     )
 
     assert revenue["compatibility_status"] == "comparable"
-    assert {item["value"] for item in revenue["values"]} == {
-        "1000",
-        "1500",
-    }
+    assert {
+    	Decimal(item["value"])
+    	for item in revenue["values"]
+	} == {
+    	Decimal("1000"),
+    	Decimal("1500"),
+      }
 
 
 def test_comparison_rejects_other_users_document(
