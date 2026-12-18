@@ -2,8 +2,9 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes.comparison import router as comparison_router
+
 from app.api.routes.chat import router as chat_router
+from app.api.routes.comparison import router as comparison_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.financial_kpis import router as financial_kpis_router
 
@@ -21,11 +22,11 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-    	"http://localhost:3000",
-    	"http://127.0.0.1:3000",
-    	"http://localhost:3002",
-    	"http://127.0.0.1:3002",
-	],
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3002",
+        "http://127.0.0.1:3002",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -53,4 +54,3 @@ async def health_check():
         "service": "InvestorLens API",
         "version": "0.1.0",
     }
-
