@@ -139,6 +139,12 @@ All `/api/v1/*` endpoints require a Clerk `Bearer` JWT and enforce per-user reso
   - `GET /api/v1/documents` — List documents owned by the authenticated user
   - `GET /api/v1/documents/{document_id}` — Retrieve metadata & processing status for an owned document
   - `DELETE /api/v1/documents/{document_id}` — Delete document record, uploaded PDF, and processed artifacts
+- **Financial KPIs & Analysis (`/api/v1/documents/{document_id}`)**
+  - `GET /api/v1/documents/{document_id}/kpis` — Retrieve extracted structured financial KPIs for a processed document
+  - `GET /api/v1/documents/{document_id}/analysis` — Compute deterministic financial ratios, YoY growth, and anomaly detections
+  - `POST /api/v1/documents/{document_id}/analysis-runs` — Persist a snapshot of the financial analysis run
+  - `GET /api/v1/documents/{document_id}/analysis-runs` — List saved analysis run summaries
+  - `GET /api/v1/documents/{document_id}/analysis-runs/{run_id}` — Retrieve a specific saved analysis run detail
 - **Financial Chat (`/api/v1/chat`)**
   - `POST /api/v1/chat/conversations` — Create a conversation for an owned, `processed` document
   - `GET /api/v1/chat/conversations` — List conversations owned by the authenticated user
@@ -154,7 +160,7 @@ All `/api/v1/*` endpoints require a Clerk `Bearer` JWT and enforce per-user reso
 - **Selective OCR Validation**: PDF Page 307 (Printed Page 305, Standalone Financial Statements Note 25) validated against rendered high-res image; all 10 financial ratios verified with OCR recovering glyph-corrupted values without overwriting native output.
 - **Chunking**: Generated **532 chunks** strictly bounded by `max_chars=3200` (min: 9, max: 3,200). Complex layout tables (e.g., Pages 66-67 AGM notices) safely unpacked with zero size violations.
 - **Dense Embeddings**: Generated **532 normalized 384-dimensional vectors** (100% finite, unit L2 norm, unique chunk IDs) stored compactly in `tcs_annual_report_2025_vectors.npz` (732 KB) and `tcs_annual_report_2025_chunks.json`.
-- **Automated Test Suite**: 100 tests across 15 test modules in `backend/tests/` covering health endpoints, PDF extraction, metadata offsets, quality checks, chunking edge cases, embedding validation, document processor locking/error handling, Qdrant ingestion/retrieval, LLM scope/citation verification, and authenticated document & chat API routes.
+- **Automated Test Suite**: 231 tests across 22 test modules in `backend/tests/` covering health endpoints, PDF extraction, metadata offsets, quality checks, chunking edge cases, embedding validation, company identity & KPI extraction, deterministic financial engine & analysis history, document processor locking/error handling, Qdrant ingestion/retrieval, LLM scope/citation verification, and authenticated document, KPI & chat API routes.
 
 ---
 
