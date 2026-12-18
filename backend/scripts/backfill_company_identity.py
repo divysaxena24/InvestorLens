@@ -1,4 +1,3 @@
-
 """Backfill company identity from an already extracted report."""
 
 import argparse
@@ -38,9 +37,7 @@ def main():
         if document.status != "processed":
             raise SystemExit("Document is not processed.")
 
-        markdown_path = (
-            PROCESSED_DIR / str(document.id) / "extracted.md"
-        )
+        markdown_path = PROCESSED_DIR / str(document.id) / "extracted.md"
 
         if not markdown_path.is_file():
             raise SystemExit(f"Extracted report not found: {markdown_path}")
@@ -71,8 +68,7 @@ def main():
 
         if (
             document.company_name
-            and document.company_name.casefold()
-            != identity.company_name.casefold()
+            and document.company_name.casefold() != identity.company_name.casefold()
         ):
             raise SystemExit(
                 "Existing company identity conflicts with extracted identity. "
