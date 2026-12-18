@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from sqlalchemy.exc import IntegrityError
@@ -57,12 +56,8 @@ def test_create_analysis_runs_creates_new_versions(
     document = create_processed_document(db_session, test_user)
     add_revenue_kpi(db_session, document.id)
 
-    first = client.post(
-        f"{BASE_URL}/{document.id}/analysis-runs"
-    )
-    second = client.post(
-        f"{BASE_URL}/{document.id}/analysis-runs"
-    )
+    first = client.post(f"{BASE_URL}/{document.id}/analysis-runs")
+    second = client.post(f"{BASE_URL}/{document.id}/analysis-runs")
 
     assert first.status_code == 201
     assert second.status_code == 201
@@ -89,9 +84,7 @@ def test_analysis_history_returns_versions_newest_first(
     client.post(f"{BASE_URL}/{document.id}/analysis-runs")
     client.post(f"{BASE_URL}/{document.id}/analysis-runs")
 
-    response = client.get(
-        f"{BASE_URL}/{document.id}/analysis-runs"
-    )
+    response = client.get(f"{BASE_URL}/{document.id}/analysis-runs")
 
     assert response.status_code == 200
     data = response.json()
@@ -108,14 +101,10 @@ def test_get_analysis_run_returns_saved_snapshot(
     document = create_processed_document(db_session, test_user)
     add_revenue_kpi(db_session, document.id)
 
-    created = client.post(
-        f"{BASE_URL}/{document.id}/analysis-runs"
-    )
+    created = client.post(f"{BASE_URL}/{document.id}/analysis-runs")
     run_id = created.json()["id"]
 
-    response = client.get(
-        f"{BASE_URL}/{document.id}/analysis-runs/{run_id}"
-    )
+    response = client.get(f"{BASE_URL}/{document.id}/analysis-runs/{run_id}")
 
     assert response.status_code == 200
     data = response.json()
@@ -123,9 +112,7 @@ def test_get_analysis_run_returns_saved_snapshot(
     assert data["id"] == run_id
     assert data["version"] == 1
     assert data["results"]["kpi_count"] == 1
-    assert data["results"]["kpis"][0]["metric_key"] == (
-        "revenue_from_operations"
-    )
+    assert data["results"]["kpis"][0]["metric_key"] == ("revenue_from_operations")
 
 
 def test_user_cannot_create_analysis_for_another_users_document(
@@ -135,9 +122,7 @@ def test_user_cannot_create_analysis_for_another_users_document(
 ):
     document = create_processed_document(db_session, other_user)
 
-    response = client.post(
-        f"{BASE_URL}/{document.id}/analysis-runs"
-    )
+    response = client.post(f"{BASE_URL}/{document.id}/analysis-runs")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Document not found"
@@ -150,9 +135,7 @@ def test_user_cannot_access_another_users_analysis_history(
 ):
     document = create_processed_document(db_session, other_user)
 
-    response = client.get(
-        f"{BASE_URL}/{document.id}/analysis-runs"
-    )
+    response = client.get(f"{BASE_URL}/{document.id}/analysis-runs")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Document not found"
@@ -166,8 +149,7 @@ def test_analysis_run_detail_returns_404_for_unknown_run(
     document = create_processed_document(db_session, test_user)
 
     response = client.get(
-        f"{BASE_URL}/{document.id}/analysis-runs/"
-        "00000000-0000-0000-0000-000000000000"
+        f"{BASE_URL}/{document.id}/analysis-runs/00000000-0000-0000-0000-000000000000"
     )
 
     assert response.status_code == 404
@@ -191,9 +173,7 @@ def test_analysis_history_rejects_unprocessed_document(
     db_session.commit()
     db_session.refresh(document)
 
-    response = client.post(
-        f"{BASE_URL}/{document.id}/analysis-runs"
-    )
+    response = client.post(f"{BASE_URL}/{document.id}/analysis-runs")
 
     assert response.status_code == 409
 
@@ -228,4 +208,4 @@ def test_analysis_run_versions_are_unique_per_document(
         db_session.commit()
         raise AssertionError("Duplicate analysis version was accepted")
     except IntegrityError:
-	    db_session.rollback()
+        db_session.rollback()
