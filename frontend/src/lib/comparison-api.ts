@@ -3,7 +3,7 @@ import { apiRequest } from "@/lib/api"
 
 export interface ComparisonInputEvidence {
   metric_key: string
-  value: number
+  value: number | string
   fiscal_period: string | null
   currency: string | null
   unit: string | null
@@ -15,7 +15,7 @@ export interface ComparisonInputEvidence {
 export interface ComparisonValue {
   document_id: string
   company_name: string
-  value: number | null
+  value: number | string | null
   currency: string | null
   unit: string | null
   fiscal_period: string | null
@@ -31,6 +31,7 @@ export interface ComparisonMetric {
   metric_key: string
   metric_label: string
   fiscal_period: string | null
+  reporting_basis?: string | null
   metric_type: "reported" | "ratio" | "yoy_growth"
   values: ComparisonValue[]
   compatibility_status: string
