@@ -1,31 +1,156 @@
-
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useAuth } from "@clerk/nextjs"
 import {
-  Bot,
+  AlertCircle,
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
   FileText,
+  Loader2,
   MessageSquare,
   Plus,
-  Send,
-  Loader2,
-  AlertCircle,
-  User,
-  Sparkles,
   RefreshCw,
+  Send,
 } from "lucide-react"
 
 import {
-  getDocuments,
-  getConversations,
   createConversation,
+  getConversations,
+  getDocuments,
   getMessages,
   sendMessage,
-  type Document,
+  type Citation,
   type Conversation,
+  type Document,
   type Message,
 } from "@/lib/chat-api"
+
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      )
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-muted px-1 py-0.5 font-mono text-xs"
+        >
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>
+  })
+}
+
+function FormattedAssistantMessage({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/)
+
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed tabular-nums text-foreground">
+      {lines.map((line, index) => {
+        const trimmed = line.trim()
+        if (!trimmed) {
+          return <div key={index} className="h-1" />
+        }
+
+        if (/^#{1,3}\s+/.test(trimmed)) {
+          return (
+            <p key={index} className="pt-1 text-sm font-semibold">
+              {renderInlineMarkdown(trimmed.replace(/^#{1,3}\s+/, ""))}
+            </p>
+          )
+        }
+
+        if (/^[-*•]\s+/.test(trimmed)) {
+          return (
+            <div key={index} className="flex gap-2 pl-1">
+              <span className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground" />
+              <span className="flex-1">
+                {renderInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ""))}
+              </span>
+            </div>
+          )
+        }
+
+        const numMatch = trimmed.match(/^(\d+\.)\s+(.*)$/)
+        if (numMatch) {
+          return (
+            <div key={index} className="flex gap-2 pl-1">
+              <span className="shrink-0 font-medium text-muted-foreground">
+                {numMatch[1]}
+              </span>
+              <span className="flex-1">{renderInlineMarkdown(numMatch[2])}</span>
+            </div>
+          )
+        }
+
+        return <p key={index}>{renderInlineMarkdown(trimmed)}</p>
+      })}
+    </div>
+  )
+}
+
+function CollapsibleSources({ citations }: { citations: Citation[] }) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <div className="pt-1">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+      >
+        {open ? (
+          <ChevronDown className="size-3" />
+        ) : (
+          <ChevronRight className="size-3" />
+        )}
+        <span className="tabular-nums">Sources ({citations.length})</span>
+      </button>
+
+      {open && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {citations.map((citation, index) => (
+            <span
+              key={`${citation.source_id}-${index}`}
+              className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-2 py-1 text-[0.6875rem] tabular-nums text-muted-foreground"
+            >
+              <span className="font-semibold text-foreground">
+                [{citation.source_id}]
+              </span>
+              {citation.section && (
+                <span className="max-w-[160px] truncate">
+                  {citation.section}
+                </span>
+              )}
+              <span>
+                p.{citation.page_start}
+                {citation.page_end !== citation.page_start
+                  ? `–${citation.page_end}`
+                  : ""}
+              </span>
+              {citation.printed_page != null && (
+                <span className="text-muted-foreground/70">
+                  (doc p.{citation.printed_page})
+                </span>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function ChatPage() {
   const { getToken, isLoaded, isSignedIn } = useAuth()
@@ -78,11 +203,11 @@ export default function ChatPage() {
     }
   }, [getToken])
 
- useEffect(() => {
-  if (isLoaded && isSignedIn) {
-    void Promise.resolve().then(() => loadWorkspace())
-  }
-}, [isLoaded, isSignedIn, loadWorkspace])
+  useEffect(() => {
+    if (isLoaded && isSignedIn) {
+      void Promise.resolve().then(() => loadWorkspace())
+    }
+  }, [isLoaded, isSignedIn, loadWorkspace])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -180,13 +305,11 @@ export default function ChatPage() {
           : "Unable to generate a response."
       )
 
-      // The backend saves the user question before generating the answer.
-      // Reload history so the persisted question is not lost in the UI.
       try {
         const history = await getMessages(getToken, activeConversationId)
         setMessages(history)
       } catch {
-        // Preserve the visible local question if history cannot be fetched.
+        // Preserve visible question if history reload fails.
       }
     } finally {
       setSending(false)
@@ -195,8 +318,8 @@ export default function ChatPage() {
 
   if (!isLoaded || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted/30">
-        <Loader2 className="size-7 animate-spin text-muted-foreground" />
+      <div className="flex h-screen items-center justify-center bg-muted/30">
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
       </div>
     )
   }
@@ -204,24 +327,24 @@ export default function ChatPage() {
   if (!isSignedIn) return null
 
   return (
-    <div className="flex min-h-screen flex-col bg-muted/30 text-foreground">
-      <header className="flex flex-col gap-4 border-b border-border/70 bg-card px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-        <div>
-          <div className="flex items-center gap-2">
-            <Sparkles className="size-4" />
-            <h1 className="text-xl font-semibold tracking-tight">
-              AI Financial Analyst
-            </h1>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ask questions grounded in your uploaded financial reports.
-          </p>
+    <div className="flex h-screen flex-col overflow-hidden bg-muted/30 text-foreground">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            Overview
+          </Link>
+          <span className="text-border">/</span>
+          <h1 className="text-sm font-semibold tracking-tight">Chat</h1>
         </div>
 
         <button
           type="button"
           onClick={() => void loadWorkspace()}
-          className="inline-flex items-center gap-2 self-start rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground"
         >
           <RefreshCw className="size-3.5" />
           Refresh
@@ -229,13 +352,13 @@ export default function ChatPage() {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <aside className="flex w-full flex-col border-b border-border/70 bg-card md:w-80 md:border-r md:border-b-0">
-          <div className="space-y-3 border-b border-border/70 p-4">
+        <aside className="flex w-full shrink-0 flex-col border-b border-border bg-card md:w-72 md:border-r md:border-b-0">
+          <div className="space-y-2.5 border-b border-border p-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Document
-              </h2>
-              <FileText className="size-4 text-muted-foreground" />
+              <span className="text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">
+                Report
+              </span>
+              <FileText className="size-3.5 text-muted-foreground" />
             </div>
 
             <select
@@ -245,12 +368,12 @@ export default function ChatPage() {
                 setActiveConversationId("")
                 setMessages([])
               }}
-              className="w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs outline-none focus:border-foreground/40"
             >
               <option value="">Select processed report</option>
               {processedDocuments.map((document) => (
                 <option key={document.id} value={document.id}>
-                  {document.filename}
+                  {document.company_name || document.filename}
                   {document.report_period
                     ? ` (${document.report_period})`
                     : ""}
@@ -262,30 +385,30 @@ export default function ChatPage() {
               type="button"
               onClick={() => void startConversation()}
               disabled={!selectedDocumentId || creating}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-foreground px-3 py-2.5 text-xs font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-foreground px-3 text-xs font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {creating ? (
-                <Loader2 className="size-4 animate-spin" />
+                <Loader2 className="size-3.5 animate-spin" />
               ) : (
-                <Plus className="size-4" />
+                <Plus className="size-3.5" />
               )}
-              New conversation
+              New Chat
             </button>
           </div>
 
-          <div className="flex items-center justify-between px-4 pb-2 pt-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Recent conversations
-            </h2>
-            <span className="text-xs text-muted-foreground">
+          <div className="flex items-center justify-between px-3.5 pb-1.5 pt-3">
+            <span className="text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">
+              History
+            </span>
+            <span className="text-[0.6875rem] tabular-nums text-muted-foreground">
               {conversations.length}
             </span>
           </div>
 
-          <div className="max-h-52 flex-1 space-y-1 overflow-y-auto p-2 md:max-h-none">
+          <div className="max-h-40 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 md:max-h-none">
             {conversations.length === 0 ? (
-              <p className="px-3 py-5 text-center text-xs text-muted-foreground">
-                No conversations yet.
+              <p className="px-2 py-4 text-center text-xs text-muted-foreground">
+                No conversations.
               </p>
             ) : (
               conversations.map((conversation) => (
@@ -293,18 +416,18 @@ export default function ChatPage() {
                   key={conversation.id}
                   type="button"
                   onClick={() => void selectConversation(conversation)}
-                  className={`flex w-full items-start gap-3 rounded-md px-3 py-3 text-left transition-colors ${
+                  className={`flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left transition-colors ${
                     activeConversationId === conversation.id
-                      ? "bg-muted"
-                      : "hover:bg-muted/60"
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                   }`}
                 >
-                  <MessageSquare className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <MessageSquare className="mt-0.5 size-3.5 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-medium">
                       {conversation.title}
                     </span>
-                    <span className="mt-1 block text-[10px] text-muted-foreground">
+                    <span className="block text-[0.625rem] tabular-nums text-muted-foreground">
                       {new Date(conversation.updated_at).toLocaleDateString()}
                     </span>
                   </span>
@@ -314,149 +437,85 @@ export default function ChatPage() {
           </div>
         </aside>
 
-        <main className="flex min-h-[600px] flex-1 flex-col">
-          <div className="flex items-center justify-between border-b border-border/70 bg-card px-5 py-3 sm:px-8">
-            <div className="flex items-center gap-2">
-              <div className="flex size-8 items-center justify-center rounded-md bg-muted">
-                <Bot className="size-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold">Financial Research Assistant</p>
-                <p className="text-[10px] text-muted-foreground">
-                  Document-grounded responses
-                </p>
-              </div>
-            </div>
-            <span className="rounded-sm border border-emerald-600/20 bg-emerald-50 px-2 py-1 text-[9px] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-400">
-              Citation verified
-            </span>
-          </div>
-
+        <main className="flex min-h-0 flex-1 flex-col">
           {error && (
             <div
               role="alert"
-              className="mx-5 mt-4 flex items-start gap-2 rounded-md border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-400 sm:mx-8"
+              className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-md border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-xs text-rose-700 dark:text-rose-400 sm:mx-6"
             >
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>{error}</span>
+              <div className="flex items-center gap-2">
+                <AlertCircle className="size-3.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadWorkspace()}
+                className="rounded border border-border bg-card px-2 py-0.5 text-[0.6875rem] font-medium text-foreground hover:bg-muted/50"
+              >
+                Retry
+              </button>
             </div>
           )}
 
-          <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-8">
+          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-8">
             {messages.length === 0 ? (
-              <div className="flex min-h-[350px] flex-col items-center justify-center text-center">
-                <div className="mb-4 flex size-14 items-center justify-center rounded-xl border border-border bg-card">
-                  <Bot className="size-7 text-muted-foreground" />
-                </div>
-                <h2 className="text-lg font-semibold">
-                  Financial Research Assistant
-                </h2>
-                <p className="mt-2 max-w-md text-sm text-muted-foreground">
-                  Select a processed annual report, start a conversation and ask
-                  about revenue, profitability, cash flow or financial trends.
+              <div className="flex h-full min-h-[240px] flex-col items-center justify-center text-center">
+                <p className="text-sm font-medium text-foreground">
+                  {activeConversationId
+                    ? "Ask a question about this report."
+                    : "Select a report and start a new chat."}
                 </p>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  {[
-                    "What was the reported revenue?",
-                    "Explain the company's cash flow.",
-                    "What were the major financial risks?",
-                  ].map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      onClick={() => setQuestion(suggestion)}
-                      className="rounded-full border border-border bg-card px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
+                {activeConversationId && (
+                  <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                    {[
+                      "What was reported revenue?",
+                      "Summarize profitability & margins.",
+                      "Key financial risks?",
+                    ].map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => setQuestion(suggestion)}
+                        className="rounded-md border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                      >
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
-              messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={`flex gap-3 ${
-                    message.role === "user" ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  {message.role === "assistant" && (
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-card">
-                      <Bot className="size-4" />
-                    </div>
-                  )}
-
+              <div className="mx-auto max-w-3xl space-y-5">
+                {messages.map((message) => (
                   <div
-                    className={`max-w-[85%] space-y-3 sm:max-w-[75%] ${
-                      message.role === "user" ? "items-end" : "items-start"
+                    key={message.id}
+                    className={`flex ${
+                      message.role === "user" ? "justify-end" : "justify-start"
                     }`}
                   >
-                    <div
-                      className={`rounded-xl px-4 py-3 text-sm leading-7 ${
-                        message.role === "user"
-                          ? "bg-foreground text-background"
-                          : "border border-border bg-card"
-                      }`}
-                    >
-                      <div className="whitespace-pre-wrap break-words">
-                        {message.content}
+                    {message.role === "user" ? (
+                      <div className="max-w-[80%] rounded-lg bg-foreground px-3.5 py-2 text-sm text-background">
+                        <p className="whitespace-pre-wrap break-words">
+                          {message.content}
+                        </p>
                       </div>
-                    </div>
-
-                    {message.role === "assistant" &&
-                      message.citations &&
-                      message.citations.length > 0 && (
-                        <div className="space-y-2">
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                            Verified sources
-                          </p>
-
-                          <div className="flex flex-wrap gap-2">
-                            {message.citations.map((citation, index) => (
-                              <div
-                                key={`${citation.source_id}-${index}`}
-                                className="rounded-md border border-border bg-card px-3 py-2 text-xs"
-                              >
-                                <p className="font-semibold">
-                                  [{citation.source_id}]
-                                  {citation.section
-                                    ? ` · ${citation.section}`
-                                    : ""}
-                                </p>
-                                <p className="mt-1 text-muted-foreground">
-                                  PDF pages {citation.page_start}
-                                  {citation.page_end !== citation.page_start
-                                    ? `–${citation.page_end}`
-                                    : ""}
-                                </p>
-                                {citation.printed_page != null && (
-                                  <p className="mt-1 text-[10px] text-muted-foreground">
-                                    Printed page {citation.printed_page}
-                                  </p>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                    ) : (
+                      <div className="w-full space-y-2 rounded-md border border-border bg-card px-4 py-3.5">
+                        <FormattedAssistantMessage content={message.content} />
+                        {message.citations && message.citations.length > 0 && (
+                          <CollapsibleSources citations={message.citations} />
+                        )}
+                      </div>
+                    )}
                   </div>
+                ))}
 
-                  {message.role === "user" && (
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted">
-                      <User className="size-4" />
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-
-            {sending && (
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <div className="flex size-8 items-center justify-center rounded-md border border-border bg-card">
-                  <Bot className="size-4" />
-                </div>
-                <Loader2 className="size-3.5 animate-spin" />
-                Analyzing financial evidence...
+                {sending && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>Retrieving evidence...</span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -465,9 +524,9 @@ export default function ChatPage() {
 
           <form
             onSubmit={handleSend}
-            className="border-t border-border/70 bg-card p-4 sm:px-8 sm:py-5"
+            className="shrink-0 border-t border-border bg-card px-4 py-3 sm:px-6"
           >
-            <div className="mx-auto flex max-w-4xl items-end gap-3 rounded-lg border border-border bg-background p-2 shadow-xs focus-within:ring-2 focus-within:ring-ring">
+            <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-md border border-border bg-background p-1.5 focus-within:border-foreground/40">
               <textarea
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
@@ -477,31 +536,26 @@ export default function ChatPage() {
                     event.currentTarget.form?.requestSubmit()
                   }
                 }}
-                placeholder="Ask a financial question about your selected report..."
+                placeholder="Ask a financial question..."
                 maxLength={20000}
-                rows={2}
+                rows={1}
                 disabled={!activeConversationId || sending}
-                className="max-h-36 min-h-12 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
               />
 
               <button
                 type="submit"
                 disabled={!question.trim() || !activeConversationId || sending}
                 aria-label="Send message"
-                className="flex size-10 shrink-0 items-center justify-center rounded-md bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex size-9 shrink-0 items-center justify-center rounded bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {sending ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <Send className="size-4" />
+                  <Send className="size-3.5" />
                 )}
               </button>
             </div>
-
-            <p className="mx-auto mt-2 max-w-4xl text-[10px] text-muted-foreground">
-              Answers are grounded in retrieved report evidence. Verify important
-              financial figures against the cited source pages.
-            </p>
           </form>
         </main>
       </div>
