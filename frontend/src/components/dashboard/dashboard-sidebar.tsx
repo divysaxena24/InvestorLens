@@ -36,7 +36,7 @@ const mainNavItems: NavItem[] = [
   },
   {
     label: "Companies",
-    href: "/dashboard",
+    href: "/dashboard/companies",
     icon: Building2,
   },
   {
@@ -53,7 +53,11 @@ const mainNavItems: NavItem[] = [
   },
 ]
 
-export function DashboardSidebar() {
+interface DashboardSidebarProps {
+  onNavigate?: () => void
+}
+
+export function DashboardSidebar({ onNavigate }: DashboardSidebarProps = {}) {
   const pathname = usePathname()
 
   return (
@@ -90,6 +94,7 @@ export function DashboardSidebar() {
               <Link
                 key={item.label}
                 href={item.href}
+                onClick={onNavigate}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "group flex items-center justify-between rounded-md px-3 py-2 text-xs font-medium transition-colors",
@@ -141,6 +146,7 @@ export function DashboardSidebar() {
 
         <Link
           href="/dashboard"
+          onClick={onNavigate}
           className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
         >
           <Settings className="size-4 shrink-0 text-muted-foreground" />
