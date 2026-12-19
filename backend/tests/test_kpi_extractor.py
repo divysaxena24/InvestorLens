@@ -557,3 +557,94 @@ def test_extract_infosys_split_year_headers_and_financial_kpis():
     )
     assert all(item.currency == "INR" for item in results)
     assert all(item.unit == "crore" for item in results)
+
+
+def test_extract_balance_sheet_bold_heading_and_diverse_periods():
+    page = PageExtraction(
+        pdf_page=178,
+        printed_page=176,
+        section="Consolidated Financial Statements",
+        text="""
+(in ₹ crore)
+
+**Consolidated Balance Sheet**
+
+|Particulars|As on March 31, 2025|31.03.2024|
+|---|---|---|
+|Total assets|1,59,629|1,46,449|
+|Total liabilities|64,000|58,000|
+|Total equity|95,629|88,449|
+|Total borrowings|9,392|8,021|
+""",
+    )
+
+    results = extract_financial_kpis([page])
+
+    assert len(results) == 8
+    assets_2025 = next(
+        item
+        for item in results
+        if item.metric_key == "total_assets" and item.fiscal_period == "FY2025"
+    )
+    assert assets_2025.value == Decimal(159629)
+    assert assets_2025.reporting_basis == "consolidated"
+    assert assets_2025.currency == "INR"
+    assert assets_2025.unit == "crore"
+
+    borrowings_2024 = next(
+        item
+        for item in results
+        if item.metric_key == "total_borrowings" and item.fiscal_period == "FY2024"
+    )
+    assert borrowings_2024.value == Decimal(8021)
+
+
+def test_clean_rows_not_poisoned_by_page_review_flag_and_footnote_basis():
+    page = PageExtraction(
+        pdf_page=181,
+        printed_page=179,
+        section="Consolidated Financial Statements",
+        review_required=True,
+        text="""
+# Consolidated Statement of Profit and Loss
+
+|Particulars|FY2024-25|FY24|
+|---|---|---|
+|Revenue from operations|2,55,32ï¿½|2,40,893|
+|t PROFIT BEFORE TAX|65,331|61,997|
+|PROFIT FOR THE Y EAR|48,797|46,099|
+
+Note: Refer to Standalone Financial Statements for parent company disclosures.
+""",
+    )
+
+    results = extract_financial_kpis([page])
+
+    rev_2025 = next(
+        item
+        for item in results
+        if item.metric_key == "revenue_from_operations"
+        and item.fiscal_period == "FY2025"
+    )
+    assert rev_2025.value is None
+    assert rev_2025.review_required is True
+    assert rev_2025.reporting_basis == "consolidated"
+
+    pbt_2025 = next(
+        item
+        for item in results
+        if item.metric_key == "profit_before_tax" and item.fiscal_period == "FY2025"
+    )
+    assert pbt_2025.value == Decimal(65331)
+    assert pbt_2025.review_required is False
+    assert pbt_2025.metric_label == "PROFIT BEFORE TAX"
+    assert pbt_2025.reporting_basis == "consolidated"
+
+    pat_2024 = next(
+        item
+        for item in results
+        if item.metric_key == "profit_after_tax" and item.fiscal_period == "FY2024"
+    )
+    assert pat_2024.value == Decimal(46099)
+    assert pat_2024.review_required is False
+    assert pat_2024.metric_label == "PROFIT FOR THE YEAR"
