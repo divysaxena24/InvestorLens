@@ -96,3 +96,42 @@ def delete_document_chunks(
         ),
         wait=True,
     )
+
+
+def scroll_document_chunks(
+    client: QdrantClient,
+    user_id: str,
+    document_id: str,
+    page_size: int = 128,
+) -> list[models.Record]:
+    """Retrieve all chunks for one owned document using pagination."""
+
+    if page_size <= 0:
+        raise ValueError("Page size must be positive")
+
+    query_filter = _build_ownership_filter(
+        user_id=user_id,
+        document_id=document_id,
+    )
+
+    records = []
+    offset = None
+
+    while True:
+        batch, next_offset = client.scroll(
+            collection_name=settings.QDRANT_COLLECTION,
+            scroll_filter=query_filter,
+            limit=page_size,
+            offset=offset,
+            with_payload=True,
+            with_vectors=False,
+        )
+
+        records.extend(batch)
+
+        if next_offset is None:
+            break
+
+        offset = next_offset
+
+    return records

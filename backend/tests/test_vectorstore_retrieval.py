@@ -1,3 +1,4 @@
+
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -5,6 +6,7 @@ import pytest
 
 from app.vectorstore.retrieval import (
     delete_document_chunks,
+    scroll_document_chunks,
     search_document_chunks,
 )
 
@@ -14,6 +16,7 @@ class FakeQdrantClient:
         self.search_args = None
         self.delete_args = None
         self.search_results = [SimpleNamespace(id="point-1", score=0.95)]
+        self.scroll_calls = []
 
     def query_points(self, **kwargs):
         self.search_args = kwargs
@@ -21,6 +24,26 @@ class FakeQdrantClient:
 
     def delete(self, **kwargs):
         self.delete_args = kwargs
+
+    def scroll(self, **kwargs):
+        self.scroll_calls.append(kwargs)
+
+        if kwargs["offset"] is None:
+            return (
+                [SimpleNamespace(
+                    id="point-1",
+                    payload={"content": "Revenue"},
+                )],
+                "next-page",
+            )
+
+        return (
+            [SimpleNamespace(
+                id="point-2",
+                payload={"content": "Profit"},
+            )],
+            None,
+        )
 
 
 @pytest.fixture
@@ -159,4 +182,53 @@ def test_delete_rejects_invalid_ids(document_id):
             FakeQdrantClient(),
             user_id="not-a-uuid",
             document_id=document_id,
+        )
+
+
+def test_scroll_retrieves_all_pages_with_ownership_filter(
+    user_id,
+    document_id,
+):
+    client = FakeQdrantClient()
+
+    records = scroll_document_chunks(
+        client=client,
+        user_id=user_id,
+        document_id=document_id,
+        page_size=1,
+    )
+
+    assert [record.id for record in records] == ["point-1", "point-2"]
+    assert len(client.scroll_calls) == 2
+
+    for call in client.scroll_calls:
+        conditions = call["scroll_filter"].must
+
+        assert len(conditions) == 2
+        assert conditions[0].key == "user_id"
+        assert conditions[0].match.value == user_id
+        assert conditions[1].key == "document_id"
+        assert conditions[1].match.value == document_id
+
+        assert call["with_payload"] is True
+        assert call["with_vectors"] is False
+        assert call["limit"] == 1
+
+
+def test_scroll_rejects_non_positive_page_size(user_id, document_id):
+    with pytest.raises(ValueError, match="positive"):
+        scroll_document_chunks(
+            FakeQdrantClient(),
+            user_id,
+            document_id,
+            page_size=0,
+        )
+
+
+def test_scroll_rejects_invalid_ids(document_id):
+    with pytest.raises(ValueError):
+        scroll_document_chunks(
+            FakeQdrantClient(),
+            "invalid-user-id",
+            document_id,
         )
