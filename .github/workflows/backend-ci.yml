@@ -12,6 +12,17 @@ jobs:
     name: Lint and Test Backend
     runs-on: ubuntu-latest
 
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     defaults:
       run:
         working-directory: backend
@@ -39,4 +50,5 @@ jobs:
           CLERK_ISSUER: https://ci.example.clerk.accounts.dev
           GROQ_API_KEY: gsk_ci_placeholder
           DATABASE_URL: postgresql://ci:ci@localhost:5432/investorlens_test
+          REDIS_URL: redis://localhost:6379/0
         run: uv run pytest -q
