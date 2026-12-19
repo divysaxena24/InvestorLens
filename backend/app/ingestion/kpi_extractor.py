@@ -18,6 +18,7 @@ METRIC_ALIASES: dict[str, tuple[str, ...]] = {
     "operating_profit": (
         "operating profit",
         "profit from operations",
+        "operating income",
     ),
     "ebit_before_other_income": (
         "earnings before interest and tax(ebit)(before other income)",
@@ -48,8 +49,17 @@ METRIC_ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "total_assets": ("total assets",),
     "total_liabilities": ("total liabilities",),
+    "total_equity": (
+        "total equity",
+        "total shareholders' equity",
+        "total stockholders' equity",
+        "shareholders' funds",
+    ),
     "cash_and_cash_equivalents": ("cash and cash equivalents",),
-    "total_borrowings": ("total borrowings",),
+    "total_borrowings": (
+        "total borrowings",
+        "borrowings",
+    ),
 }
 
 
@@ -89,7 +99,12 @@ def parse_numeric_value(raw_value: str) -> tuple[Decimal | None, bool]:
     if negative:
         raw = raw[1:-1].strip()
 
-    raw = re.sub(r"^(?:₹|INR|Rs\.?)\s*", "", raw, flags=re.IGNORECASE)
+    raw = re.sub(
+        r"^(?:₹|INR|Rs\.?|\$|USD|€|EUR|£|GBP)\s*",
+        "",
+        raw,
+        flags=re.IGNORECASE,
+    )
     raw = re.sub(r"\s*,\s*", ",", raw)
 
     valid_number = (
@@ -228,7 +243,7 @@ def identify_currency_and_unit(text: str) -> tuple[str | None, str | None]:
     if any(
         marker in normalized
         for marker in ("₹", "â‚¹", "Ã¢â€šÂ¹", "inr", "rs.", "rupee")
-    ) or re.search(r"\bin\s+`\s*crores?\b", normalized):
+    ) or re.search(r"(?:\bin|\()\s*`\s*(?:crores?|lakhs?)\b", normalized):
         currency = "INR"
     elif "usd" in normalized:
         currency = "USD"
@@ -263,24 +278,52 @@ def identify_table_period_columns(
     combined_context = re.sub(r"\s+", " ", combined_context)
 
     has_split_year_header = (
-        "year ended" in combined_context
-        and re.search(r"\bmar(?:ch)?\b", combined_context) is not None
-        and re.search(r"\b31\b", combined_context) is not None
+        any(
+            phrase in combined_context
+            for phrase in (
+                "year ended",
+                "as at",
+                "as on",
+                "fiscal",
+                "fy",
+            )
+        )
+        or (
+            re.search(r"\bmar(?:ch)?\b", combined_context) is not None
+            and re.search(r"\b31(?:st)?\b", combined_context) is not None
+        )
     )
 
     for index, cell in enumerate(header_cells):
         normalized = re.sub(r"\s+", "", cell.lower())
 
-        match = re.search(
-            r"fy-?(\d{4})",
-            normalized,
-        )
+        # Match FY2024-25 or FY2025 or FY-2025
+        fy_range_match = re.search(r"fy-?(?:20)?\d{2}[-–](\d{2})", normalized)
+        if fy_range_match:
+            period_columns[index] = f"FY20{fy_range_match.group(1)}"
+            continue
+
+        match = re.search(r"fy-?(\d{4})", normalized)
+        if not match:
+            short_fy = re.search(r"fy-?(\d{2})(?!\d)", normalized)
+            if short_fy:
+                period_columns[index] = f"FY20{short_fy.group(1)}"
+                continue
+
+        if not match:
+            range_match = re.search(r"(?<!\d)20\d{2}[-–](\d{2})(?!\d)", normalized)
+            if range_match:
+                period_columns[index] = f"FY20{range_match.group(1)}"
+                continue
 
         if not match:
             match = re.search(
-                r"(?:asat|yearended)march31,?(\d{4})",
+                r"(?:asat|ason|yearended|ended)?(?:31(?:st)?)?march(?:31(?:st)?)?,?(\d{4})",
                 normalized,
             )
+
+        if not match:
+            match = re.search(r"31[./-]03[./-](\d{4})", normalized)
 
         if match:
             period_columns[index] = f"FY{match.group(1)}"
@@ -427,121 +470,170 @@ def map_financial_table_headers(
     }
 
 
+STATEMENT_HEADING_KEYWORDS = (
+    "statement of profit and loss",
+    "statements of profit and loss",
+    "statement of income",
+    "income statement",
+    "statement of operations",
+    "profit and loss account",
+    "balance sheet",
+    "statement of financial position",
+)
+
+
+def _is_financial_statement_heading(line: str) -> bool:
+    """Return True if a non-table line looks like a financial statement title."""
+    stripped = line.strip()
+    if not stripped or stripped.startswith("|") or len(stripped) > 140:
+        return False
+
+    cleaned = re.sub(r"^[#*\s`]+|[*\s`:]+$", "", stripped)
+    compact = re.sub(r"\s+", "", cleaned.lower())
+
+    if "contd" in compact:
+        return False
+
+    return any(
+        keyword.replace(" ", "") in compact
+        for keyword in STATEMENT_HEADING_KEYWORDS
+    )
+
+
+def _clean_metric_label(label: str) -> str:
+    """Normalize a raw extracted metric label for clean display."""
+    cleaned = re.sub(r"<br\s*/?>", " ", label, flags=re.IGNORECASE)
+    cleaned = cleaned.replace("**", "").replace("`", "")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    cleaned = re.sub(r"^[a-z]\s+(?=[A-Z]{2,})", "", cleaned)
+    cleaned = re.sub(r"\bY\s+EAR\b", "YEAR", cleaned)
+    cleaned = re.sub(r"\by\s+ear\b", "year", cleaned)
+    return cleaned
+
+
 def extract_financial_kpis(
     pages: list[PageExtraction],
 ) -> list[KPIExtractionResult]:
-    """Extract supported company-level profit and loss KPIs from PDF pages."""
+    """Extract supported company-level P&L and Balance Sheet KPIs from PDF pages."""
     results: list[KPIExtractionResult] = []
 
     for page in pages:
         lines = page.text.splitlines()
 
-        heading_index = next(
-            (
-                index
-                for index, line in enumerate(lines)
-                if (
-                    line.strip().startswith("#")
-                    and "statement of profit and loss" in line.lower()
-                    and "contd." not in line.lower()
-                )
-            ),
-            None,
-        )
+        heading_indices = [
+            index
+            for index, line in enumerate(lines)
+            if _is_financial_statement_heading(line)
+        ]
 
-        if heading_index is None:
+        if not heading_indices:
             continue
 
-        table_lines = []
-        table_started = False
-
-        for line in lines[heading_index + 1 :]:
-            if line.strip().startswith("|"):
-                table_started = True
-                table_lines.append(line)
-            elif table_started and line.strip():
-                break
-
-        if not table_lines:
-            continue
-
-        header_rows = []
-        data_rows = []
-
-        for line in table_lines:
-            cells = parse_markdown_table_row(line)
-
-            if not cells:
-                continue
-
-            if all(re.fullmatch(r":?-{3,}:?", cell.strip()) for cell in cells):
-                continue
-
-            if identify_metric(cells[0]):
-                data_rows.append((cells, line))
-            elif not data_rows:
-                header_rows.append(cells)
-
-        header_map = map_financial_table_headers(header_rows)
-        period_columns = header_map["period_columns"]
-
-        if not period_columns:
-            continue
-
-        page_basis = identify_reporting_basis(page.text)
-        basis_columns = header_map["basis_columns"]
-
-        if not basis_columns and page_basis:
-            basis_columns = {index: page_basis for index in period_columns}
-
-        header_context = " ".join(" | ".join(row) for row in header_rows)
-
-        # Include nearby page text because currency and unit declarations
-        # commonly appear above the financial table.
-        page_context = " ".join(
-            lines[max(0, heading_index - 5) : min(len(lines), heading_index + 12)]
-        )
-
-        currency, unit = identify_currency_and_unit(f"{page_context} {header_context}")
-
-        for cells, original_line in data_rows:
-            extracted = extract_kpi_row(
-                cells,
-                period_columns,
-                basis_columns,
+        for pos_idx, heading_index in enumerate(heading_indices):
+            next_heading = (
+                heading_indices[pos_idx + 1]
+                if pos_idx + 1 < len(heading_indices)
+                else len(lines)
             )
 
-            if not extracted:
+            table_lines = []
+            table_started = False
+
+            for line in lines[heading_index + 1 : next_heading]:
+                if line.strip().startswith("|"):
+                    table_started = True
+                    table_lines.append(line)
+                elif table_started and line.strip():
+                    break
+
+            if not table_lines:
                 continue
 
-            metric_key = extracted["metric_key"]
-            metric_label = extracted["metric_label"]
+            header_rows = []
+            data_rows = []
 
-            for item in extracted["values"].values():
-                raw_value = item["raw_value"]
-                value = item["value"]
+            for line in table_lines:
+                cells = parse_markdown_table_row(line)
 
-                results.append(
-                    KPIExtractionResult(
-                        metric_key=metric_key,
-                        metric_label=metric_label,
-                        value=value,
-                        raw_value=raw_value,
-                        currency=currency,
-                        unit=(
-                            "per share" if metric_key == "earnings_per_share" else unit
-                        ),
-                        fiscal_period=item["fiscal_period"],
-                        reporting_basis=(item["reporting_basis"] or page_basis),
-                        source_pdf_page=page.pdf_page,
-                        source_printed_page=page.printed_page,
-                        source_section=page.section,
-                        source_text=f"{header_context}\n{original_line}",
-                        extraction_method="deterministic",
-                        review_required=(
-                            item["review_required"] or page.review_required
-                        ),
-                    )
+                if not cells:
+                    continue
+
+                if all(re.fullmatch(r":?-{3,}:?", cell.strip()) for cell in cells):
+                    continue
+
+                if identify_metric(cells[0]):
+                    data_rows.append((cells, line))
+                elif not data_rows:
+                    header_rows.append(cells)
+
+            header_map = map_financial_table_headers(header_rows)
+            period_columns = header_map["period_columns"]
+
+            if not period_columns:
+                continue
+
+            header_context = " ".join(" | ".join(row) for row in header_rows)
+            page_context = " ".join(
+                lines[max(0, heading_index - 5) : min(len(lines), heading_index + 12)]
+            )
+
+            context_basis = (
+                identify_reporting_basis(lines[heading_index])
+                or identify_reporting_basis(page.section or "")
+                or identify_reporting_basis(page_context)
+                or identify_reporting_basis(page.text)
+            )
+            basis_columns = header_map["basis_columns"]
+
+            if not basis_columns and context_basis:
+                basis_columns = {
+                    index: context_basis for index in period_columns
+                }
+
+            currency, unit = identify_currency_and_unit(
+                f"{page_context} {header_context}"
+            )
+
+            for cells, original_line in data_rows:
+                extracted = extract_kpi_row(
+                    cells,
+                    period_columns,
+                    basis_columns,
                 )
+
+                if not extracted:
+                    continue
+
+                metric_key = extracted["metric_key"]
+                metric_label = _clean_metric_label(extracted["metric_label"])
+
+                for item in extracted["values"].values():
+                    raw_value = item["raw_value"]
+                    value = item["value"]
+
+                    results.append(
+                        KPIExtractionResult(
+                            metric_key=metric_key,
+                            metric_label=metric_label,
+                            value=value,
+                            raw_value=raw_value,
+                            currency=currency,
+                            unit=(
+                                "per share"
+                                if metric_key == "earnings_per_share"
+                                else unit
+                            ),
+                            fiscal_period=item["fiscal_period"],
+                            reporting_basis=(
+                                item["reporting_basis"] or context_basis
+                            ),
+                            source_pdf_page=page.pdf_page,
+                            source_printed_page=page.printed_page,
+                            source_section=page.section,
+                            source_text=f"{header_context}\n{original_line}",
+                            extraction_method="deterministic",
+                            review_required=item["review_required"],
+                        )
+                    )
 
     return results
