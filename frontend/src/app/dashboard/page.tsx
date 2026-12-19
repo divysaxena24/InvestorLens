@@ -102,12 +102,12 @@ export default function DashboardPage() {
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-foreground/20 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 z-0 bg-foreground/20 backdrop-blur-xs transition-opacity"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative flex w-64 max-w-xs flex-1 flex-col bg-card">
-            <DashboardSidebar />
+          <div className="relative z-10 flex w-64 max-w-xs flex-1 flex-col bg-card">
+            <DashboardSidebar onNavigate={() => setSidebarOpen(false)} />
           </div>
         </div>
       )}
