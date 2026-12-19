@@ -70,47 +70,47 @@ export default function ReportsPage() {
 
   return (
     <div className="flex min-h-screen bg-muted/30 text-foreground">
-      <div className="hidden md:flex md:w-64 md:flex-col md:shrink-0">
+      <div className="hidden w-56 shrink-0 md:flex md:flex-col">
         <DashboardSidebar />
       </div>
 
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-foreground/20"
+            className="fixed inset-0 z-0 bg-foreground/20 backdrop-blur-xs"
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative flex w-64 flex-1 flex-col bg-card">
-            <DashboardSidebar />
+          <div className="relative z-10 flex w-64 max-w-xs flex-1 flex-col bg-card">
+            <DashboardSidebar onNavigate={() => setSidebarOpen(false)} />
           </div>
         </div>
       )}
 
       <div className="flex flex-1 flex-col overflow-hidden">
         <DashboardHeader
+          title="Reports"
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         />
 
-        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8">
-          <div className="mx-auto flex max-w-4xl flex-col gap-6">
+        <main className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+          <div className="mx-auto flex max-w-3xl flex-col gap-4">
             <button
               type="button"
               onClick={() => router.push("/dashboard")}
-              className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+              className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
-              <ArrowLeft className="size-4" />
-              Back to Dashboard
+              <ArrowLeft className="size-3.5" />
+              Overview
             </button>
 
-            <section className="rounded-lg border border-border/70 bg-card p-6 shadow-xs sm:p-8">
-              <div className="mb-6">
-                <h1 className="text-2xl font-semibold tracking-tight">
-                  Upload Financial Report
-                </h1>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Upload a company's financial report to extract financial
-                  information and perform evidence-based analysis.
+            <section className="rounded-md border border-border bg-card p-5 sm:p-6">
+              <div className="mb-4">
+                <h2 className="text-base font-semibold tracking-tight">
+                  Upload Report
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  PDF annual reports up to 25 MB.
                 </p>
               </div>
 
@@ -148,7 +148,7 @@ export default function ReportsPage() {
                       <p className="truncate text-sm font-medium">
                         {file.name}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs tabular-nums text-muted-foreground">
                         {(file.size / (1024 * 1024)).toFixed(2)} MB
                       </p>
                     </div>
@@ -174,10 +174,9 @@ export default function ReportsPage() {
               )}
 
               {success && (
-                <div className="mt-4 flex items-start gap-2 rounded-md border border-emerald-600/30 bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
+                <div className="mt-4 flex items-start gap-2 rounded-md border border-emerald-600/30 bg-emerald-50 p-3 text-xs text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-                  Report uploaded successfully. Background processing has
-                  started. Check the dashboard for its processing status.
+                  Uploaded. Processing started in the background.
                 </div>
               )}
 
