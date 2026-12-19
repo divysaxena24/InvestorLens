@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import replace
 from itertools import pairwise
 
 from sqlalchemy import select
@@ -18,7 +19,6 @@ from app.services.financial_engine import (
     calculate_standard_ratios,
     calculate_yoy_growth,
 )
-from dataclasses import replace
 
 
 def build_calculation_evidence(records, metric_keys):
