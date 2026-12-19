@@ -1,4 +1,16 @@
+
 import { apiRequest } from "@/lib/api"
+
+export interface ComparisonInputEvidence {
+  metric_key: string
+  value: number
+  fiscal_period: string | null
+  currency: string | null
+  unit: string | null
+  reporting_basis: string | null
+  source_pdf_page: number | null
+  source_printed_page: number | null
+}
 
 export interface ComparisonValue {
   document_id: string
@@ -11,12 +23,15 @@ export interface ComparisonValue {
   source_pdf_page: number | null
   source_printed_page: number | null
   status: string
+  formula: string | null
+  calculation_inputs: ComparisonInputEvidence[]
 }
 
 export interface ComparisonMetric {
   metric_key: string
   metric_label: string
   fiscal_period: string | null
+  metric_type: "reported" | "ratio" | "yoy_growth"
   values: ComparisonValue[]
   compatibility_status: string
 }
