@@ -1,3 +1,4 @@
+
 from collections import defaultdict
 from dataclasses import replace
 from itertools import pairwise
@@ -21,32 +22,6 @@ from app.services.financial_engine import (
 )
 
 
-def build_calculation_evidence(records, metric_keys):
-    evidence = []
-
-    for record in records:
-        if record.metric_key not in metric_keys:
-            continue
-
-        if record.value is None or record.review_required:
-            continue
-
-        evidence.append(
-            {
-                "metric_key": record.metric_key,
-                "value": record.value,
-                "fiscal_period": record.fiscal_period,
-                "currency": record.currency,
-                "unit": record.unit,
-                "reporting_basis": record.reporting_basis,
-                "source_pdf_page": record.source_pdf_page,
-                "source_printed_page": record.source_printed_page,
-            }
-        )
-
-    return evidence
-
-
 def to_financial_input(record: FinancialKPI) -> FinancialInput:
     return FinancialInput(
         metric_key=record.metric_key,
@@ -57,6 +32,8 @@ def to_financial_input(record: FinancialKPI) -> FinancialInput:
         unit=record.unit,
         review_required=record.review_required,
     )
+
+
 def build_ratio_evidence(
     records: list[FinancialKPI],
     result,
@@ -81,7 +58,7 @@ def build_ratio_evidence(
             and not record.review_required
             and record.value == result.inputs[record.metric_key]
             and record.fiscal_period == result.fiscal_period
-            and record.reporting_basis == result.reporting_basis
+	    and record.reporting_basis == result.reporting_basis
         )
     ]
 
@@ -120,6 +97,7 @@ def build_yoy_evidence(
                 and record.value == expected_value
                 and record.value is not None
                 and not record.review_required
+		and record.reporting_basis == result.reporting_basis
             )
         ]
 
@@ -189,7 +167,12 @@ def build_derived_comparison_metrics(
         )
 
         for result, metric_type in calculations:
-            key = (result.metric_key, result.fiscal_period, metric_type)
+            key = (
+                result.metric_key,
+                result.fiscal_period,
+                metric_type,
+                result.reporting_basis,
+            )
 
             results_by_key[key][document.id] = result
 
@@ -202,12 +185,18 @@ def build_derived_comparison_metrics(
 
     metrics = []
 
-    for (metric_key, fiscal_period, metric_type), company_results in sorted(
+    for (
+        metric_key,
+        fiscal_period,
+        metric_type,
+        reporting_basis,
+    ), company_results in sorted(
         results_by_key.items(),
         key=lambda item: (
             item[0][0],
             item[0][1] or "",
             item[0][2],
+            item[0][3] or "",
         ),
     ):
         values = []
@@ -222,14 +211,15 @@ def build_derived_comparison_metrics(
                         document_id=document.id,
                         company_name=document.company_name or document.filename,
                         fiscal_period=fiscal_period,
+                        reporting_basis=reporting_basis,
                         status="missing_inputs",
                     )
                 )
                 continue
 
-            evidence = evidence_by_key[(metric_key, fiscal_period, metric_type)].get(
-                document.id, []
-            )
+            evidence = evidence_by_key[
+                (metric_key, fiscal_period, metric_type, reporting_basis)
+            ].get(document.id, [])
 
             values.append(
                 build_calculation_value(document, result, evidence)
@@ -259,12 +249,16 @@ def build_derived_comparison_metrics(
 
         if all_calculated and metadata_compatible:
             compatibility_status = "comparable"
+
             for value in values:
                 value.status = "comparable"
+
         elif all_calculated:
             compatibility_status = "incompatible_metadata"
+
             for value in values:
                 value.status = "incompatible_metadata"
+
         else:
             compatibility_status = "incomplete"
 
@@ -273,6 +267,7 @@ def build_derived_comparison_metrics(
                 metric_key=metric_key,
                 metric_label=metric_key.replace("_", " ").title(),
                 fiscal_period=fiscal_period,
+                reporting_basis=reporting_basis,
                 metric_type=metric_type,
                 values=values,
                 compatibility_status=compatibility_status,
@@ -294,6 +289,7 @@ def calculate_document_ratios(
             record.currency,
             record.unit,
         )
+
         grouped[key].append(to_financial_input(record))
 
     results = []
@@ -322,7 +318,14 @@ def calculate_document_yoy(
     grouped = defaultdict(list)
 
     for record in records:
-        grouped[record.metric_key].append(record)
+        key = (
+            record.metric_key,
+            record.reporting_basis,
+            record.currency,
+            record.unit,
+        )
+
+        grouped[key].append(record)
 
     results = []
 
@@ -366,29 +369,51 @@ def compare_company_reports(
         .where(FinancialKPI.document_id.in_(document_ids))
         .order_by(FinancialKPI.source_pdf_page)
     )
+
     records = list(db.scalars(statement).all())
 
     grouped = defaultdict(list)
 
     for record in records:
-        grouped[(record.metric_key, record.fiscal_period, record.document_id)].append(
-            record
-        )
+        grouped[
+            (
+                record.metric_key,
+                record.fiscal_period,
+                record.reporting_basis,
+                record.document_id,
+            )
+        ].append(record)
 
     metric_periods = sorted(
-        {(record.metric_key, record.fiscal_period) for record in records},
-        key=lambda item: (item[0], item[1] or ""),
+        {
+            (
+                record.metric_key,
+                record.fiscal_period,
+                record.reporting_basis,
+            )
+            for record in records
+        },
+        key=lambda item: (
+            item[0],
+            item[1] or "",
+            item[2] or "",
+        ),
     )
 
     metrics = []
 
-    for metric_key, fiscal_period in metric_periods:
+    for metric_key, fiscal_period, reporting_basis in metric_periods:
         values = []
         valid_metadata = []
 
         for document in documents:
             matches = grouped.get(
-                (metric_key, fiscal_period, document.id),
+                (
+                    metric_key,
+                    fiscal_period,
+                    reporting_basis,
+                    document.id,
+                ),
                 [],
             )
 
@@ -397,6 +422,8 @@ def compare_company_reports(
                     ComparisonValue(
                         document_id=document.id,
                         company_name=document.company_name or document.filename,
+                        fiscal_period=fiscal_period,
+                        reporting_basis=reporting_basis,
                         status="missing_value",
                     )
                 )
@@ -408,6 +435,7 @@ def compare_company_reports(
                         document_id=document.id,
                         company_name=document.company_name or document.filename,
                         fiscal_period=fiscal_period,
+                        reporting_basis=reporting_basis,
                         status="duplicate_records",
                     )
                 )
@@ -466,13 +494,16 @@ def compare_company_reports(
                 )
             )
 
-        all_values_valid = len(values) == len(documents) and all(
+        all_values_valid = all(
             value.status == "valid" for value in values
         )
 
-        metadata_complete = all(
-            currency and unit and reporting_basis
-            for currency, unit, reporting_basis in valid_metadata
+        metadata_complete = (
+            len(valid_metadata) == len(documents)
+            and all(
+                currency and unit and basis
+                for currency, unit, basis in valid_metadata
+            )
         )
 
         metadata_compatible = (
@@ -482,11 +513,13 @@ def compare_company_reports(
 
         if all_values_valid and metadata_compatible:
             compatibility_status = "comparable"
+
             for value in values:
                 value.status = "comparable"
 
         elif all_values_valid:
             compatibility_status = "incompatible_metadata"
+
             for value in values:
                 value.status = "incompatible_metadata"
 
@@ -494,7 +527,14 @@ def compare_company_reports(
             compatibility_status = "incomplete"
 
         first_record = next(
-            (record for record in records if record.metric_key == metric_key),
+            (
+                record
+                for record in records
+                if (
+                    record.metric_key == metric_key
+                    and record.reporting_basis == reporting_basis
+                )
+            ),
             None,
         )
 
@@ -505,6 +545,7 @@ def compare_company_reports(
                     first_record.metric_label if first_record else metric_key
                 ),
                 fiscal_period=fiscal_period,
+                reporting_basis=reporting_basis,
                 values=values,
                 compatibility_status=compatibility_status,
             )
