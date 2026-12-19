@@ -104,10 +104,27 @@ export function formatNumericValue(
 
   if (metricType === "yoy_growth") {
     const sign = numericValue > 0 ? "+" : ""
-    return `${sign}${formatted}${unit ? ` ${unit}` : "%"}`
+    return `${sign}${formatted}%`
   }
 
-  return [currency, formatted, unit].filter(Boolean).join(" ")
+  const compactUnit =
+    unit === "crore"
+      ? "Cr"
+      : unit === "lakh"
+        ? "L"
+        : unit === "million"
+          ? "M"
+          : unit === "billion"
+            ? "B"
+            : unit === "percent"
+              ? "%"
+              : unit
+
+  if (compactUnit === "%") {
+    return `${formatted}%`
+  }
+
+  return [currency, formatted, compactUnit].filter(Boolean).join(" ")
 }
 
 export interface ChartDataPoint {
@@ -244,9 +261,9 @@ function ComparisonTooltip({
   const point = payload[0].payload
 
   return (
-    <div className="rounded-md border border-border bg-card px-3 py-2 text-xs shadow-sm">
+    <div className="rounded-md border border-border bg-card px-3 py-2 text-xs">
       <p className="font-semibold text-foreground">{point.company}</p>
-      <p className="mt-1 font-medium text-foreground">
+      <p className="mt-0.5 font-medium tabular-nums text-foreground">
         {formatNumericValue(
           point.value,
           point.currency,
@@ -254,8 +271,8 @@ function ComparisonTooltip({
           metricType
         )}
       </p>
-      <p className="mt-0.5 text-muted-foreground">
-        Basis: {point.reportingBasis}
+      <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">
+        {point.reportingBasis}
       </p>
     </div>
   )
@@ -351,7 +368,8 @@ export function ComparisonChartsSection({
                         strokeDasharray="3 3"
                         vertical={false}
                         stroke="currentColor"
-                        className="text-border/60"
+                        strokeOpacity={0.35}
+                        className="text-border"
                       />
                       <XAxis
                         dataKey="company"
@@ -457,7 +475,8 @@ export function ComparisonChartsSection({
                         strokeDasharray="3 3"
                         vertical={false}
                         stroke="currentColor"
-                        className="text-border/60"
+                        strokeOpacity={0.35}
+                        className="text-border"
                       />
                       <XAxis
                         dataKey="company"
