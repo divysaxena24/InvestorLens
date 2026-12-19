@@ -6,13 +6,11 @@ import { useAuth } from "@clerk/nextjs"
 import {
   AlertCircle,
   ArrowLeftRight,
-  Building2,
   Calculator,
   FileText,
   Filter,
   Loader2,
   RefreshCw,
-  ShieldCheck,
 } from "lucide-react"
 
 import { DashboardSidebar } from "@/components/dashboard/dashboard-sidebar"
@@ -386,7 +384,21 @@ export default function CompaniesPage() {
                 </span>
               </div>
 
-              <p className="mt-2 break-words text-lg font-semibold">
+              <p
+                className={`mt-1.5 break-words text-lg font-semibold tabular-nums ${
+                  metric.metric_type === "yoy_growth" &&
+                  VALID_COMPARISON_STATUSES.has(item.status) &&
+                  item.value !== null &&
+                  Number(item.value) > 0
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : metric.metric_type === "yoy_growth" &&
+                        VALID_COMPARISON_STATUSES.has(item.status) &&
+                        item.value !== null &&
+                        Number(item.value) < 0
+                      ? "text-rose-700 dark:text-rose-400"
+                      : ""
+                }`}
+              >
                 {VALID_COMPARISON_STATUSES.has(item.status)
                   ? formatNumericValue(
                       item.value,
@@ -451,7 +463,7 @@ export default function CompaniesPage() {
   return (
     <div className="flex min-h-screen bg-muted/30 text-foreground">
       {/* Desktop Sidebar */}
-      <div className="hidden w-64 shrink-0 md:flex md:flex-col">
+      <div className="hidden w-56 shrink-0 md:flex md:flex-col">
         <DashboardSidebar />
       </div>
 
@@ -471,58 +483,36 @@ export default function CompaniesPage() {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <DashboardHeader
+          title="Companies"
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
         />
 
-        <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8">
-          <div className="mx-auto flex max-w-7xl flex-col gap-6">
-            <section className="rounded-lg border border-border/70 bg-card p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Building2 className="size-5 text-emerald-700 dark:text-emerald-400" />
-                  <h1 className="text-xl font-semibold">Company Comparison</h1>
-                </div>
-                <span className="inline-flex items-center gap-1.5 rounded border border-emerald-600/20 bg-emerald-50 px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-400">
-                  <ShieldCheck className="size-3.5" />
-                  Basis-Segregated
-                </span>
+        <main className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+          <div className="mx-auto flex max-w-7xl flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold tracking-tight">
+                  Comparison
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Select 2–4 processed reports. Consolidated and Standalone are
+                  always segregated.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={handleRefreshDocuments}
+                disabled={loading}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`size-3.5 ${loading ? "animate-spin" : ""}`}
+                />
+                Refresh
+              </button>
+            </div>
 
-              <p className="mt-2 text-sm text-muted-foreground">
-                Compare financial fundamentals using only your uploaded reports.
-                Select 2 to 4 processed reports.
-              </p>
-
-              <p className="mt-2 text-xs text-muted-foreground">
-                Reported figures, calculated ratios, and YoY growth are
-                displayed separately. Consolidated and Standalone figures are
-                never compared against each other, and invalid or manual-review
-                values are excluded from charts.
-              </p>
-            </section>
-
-            <section className="rounded-lg border border-border/70 bg-card p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-semibold">Select reports</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Maximum 4 reports. Only successfully processed reports are
-                    listed.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleRefreshDocuments}
-                  disabled={loading}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-                  />
-                  Refresh
-                </button>
-              </div>
+            <section className="rounded-md border border-border bg-card p-4">
 
               {loading ? (
                 <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
