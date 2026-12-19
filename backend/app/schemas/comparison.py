@@ -48,6 +48,7 @@ class ComparisonMetric(BaseModel):
     metric_key: str
     metric_label: str
     fiscal_period: str | None = None
+    reporting_basis: str | None = None
     metric_type: str = "reported"
     values: list[ComparisonValue]
     compatibility_status: str
