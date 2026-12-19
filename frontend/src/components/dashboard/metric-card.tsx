@@ -1,59 +1,41 @@
 import React from "react"
-import {
-  FileText,
-  Building2,
-  TrendingUp,
-  type LucideIcon,
-} from "lucide-react"
 
 interface MetricCardProps {
   title: string
   value: string | number
-  contextLabel: string
-  iconName: "reports" | "companies" | "insights"
-  trendText?: string
-}
-
-const iconMap: Record<MetricCardProps["iconName"], LucideIcon> = {
-  reports: FileText,
-  companies: Building2,
-  insights: TrendingUp,
+  delta?: string
+  deltaTone?: "positive" | "negative" | "neutral"
 }
 
 export function MetricCard({
   title,
   value,
-  contextLabel,
-  iconName,
-  trendText,
+  delta,
+  deltaTone = "neutral",
 }: MetricCardProps) {
-  const Icon = iconMap[iconName]
+  const deltaClass =
+    deltaTone === "positive"
+      ? "text-emerald-700 dark:text-emerald-400"
+      : deltaTone === "negative"
+        ? "text-rose-700 dark:text-rose-400"
+        : "text-muted-foreground"
 
   return (
-    <div className="flex flex-col justify-between rounded-lg border border-border/70 bg-card p-6 shadow-xs transition-shadow hover:shadow-sm">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {title}
-        </span>
-        <div className="flex size-9 items-center justify-center rounded-md border border-border/60 bg-muted/50 text-foreground/80">
-          <Icon className="size-4.5 text-foreground/75" />
-        </div>
-      </div>
+    <div className="flex flex-col justify-between rounded-md border border-border bg-card px-4 py-3.5">
+      <span className="text-[0.6875rem] font-medium uppercase tracking-wider text-muted-foreground">
+        {title}
+      </span>
 
-      <div className="mt-4 flex items-baseline gap-2">
-        <span className="text-3xl font-semibold tracking-tight text-foreground">
+      <div className="mt-2 flex items-baseline justify-between gap-2">
+        <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
           {value}
         </span>
-        {trendText && (
-          <span className="inline-flex items-center text-xs font-medium text-emerald-700">
-            {trendText}
+        {delta && (
+          <span className={`text-xs font-medium tabular-nums ${deltaClass}`}>
+            {delta}
           </span>
         )}
       </div>
-
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-        {contextLabel}
-      </p>
     </div>
   )
 }
