@@ -118,12 +118,15 @@ InvestorLens/
 │   ├── app/
 │   │   ├── api/routes/
 │   │   │   ├── chat.py                # Authenticated conversation & financial chat routes
+│   │   │   ├── comparison.py          # Authenticated multi-company comparison route
 │   │   │   ├── documents.py           # Authenticated document upload, list, get, delete routes
 │   │   │   └── financial_kpis.py      # Document KPIs, financial analysis & analysis-runs routes
 │   │   ├── core/
 │   │   │   ├── authorization.py       # Document & conversation ownership access control
-│   │   │   ├── config.py              # Pydantic settings (Clerk, Qdrant, Groq)
+│   │   │   ├── config.py              # Pydantic settings (Clerk, Qdrant, Groq, Redis)
 │   │   │   ├── deps.py                # FastAPI auth dependency & Clerk-to-DB user sync
+│   │   │   ├── rate_limiter.py        # Redis Lua-scripted per-user route rate limiter
+│   │   │   ├── redis.py               # Async Redis client & lifecycle health checks
 │   │   │   └── security.py            # Clerk RS256 JWKS JWT verification
 │   │   ├── db/
 │   │   │   └── database.py            # SQLAlchemy engine, SessionLocal, get_db dependency
@@ -150,6 +153,7 @@ InvestorLens/
 │   │   ├── services/
 │   │   │   ├── analysis_history_service.py   # Persisted financial analysis run snapshots
 │   │   │   ├── chat_service.py               # End-to-end evidence-grounded Q&A orchestration
+│   │   │   ├── comparison_service.py         # Basis-segregated multi-company comparison engine
 │   │   │   ├── document_processor.py         # Background extraction, chunking, embedding, KPI & Qdrant worker
 │   │   │   ├── file_storage.py               # PDF validation (25 MB limit, %PDF- header) & UUID storage
 │   │   │   ├── financial_analysis_service.py # Document-level KPI aggregation & analysis
@@ -168,23 +172,24 @@ InvestorLens/
 │   │   └── processed/                 # Extracted Markdown, CSV audits & compressed embeddings
 │   ├── scripts/                       # Extraction, OCR, embedding, Qdrant & diagnostic scripts
 │   ├── storage/                       # Runtime uploaded PDFs & per-document processed artifacts
-│   ├── tests/                         # Pytest suite (231 tests across 22 test modules)
+│   ├── tests/                         # Pytest suite (25 test modules)
 │   └── pyproject.toml                 # Backend dependencies managed with uv
 ├── frontend/
 │   ├── src/
 │   │   ├── app/
 │   │   │   ├── dashboard/
 │   │   │   │   ├── page.tsx           # Protected financial research workspace overview
+│   │   │   │   ├── companies/page.tsx # Basis-segregated company comparison & Recharts UI
 │   │   │   │   ├── reports/page.tsx   # PDF upload & report management page
-│   │   │   │   └── chat/page.tsx      # AI Analyst conversation & citation-backed chat UI
+│   │   │   │   └── chat/page.tsx      # RAG chat UI with collapsible source citation chips
 │   │   │   ├── sign-in/[[...sign-in]]/
 │   │   │   ├── sign-up/[[...sign-up]]/
 │   │   │   ├── layout.tsx             # Root layout with ClerkProvider & typography
 │   │   │   └── page.tsx               # Landing page with conditional auth controls
 │   │   ├── components/
-│   │   │   ├── dashboard/             # Sidebar, header, metric cards, recent reports, insights
+│   │   │   ├── dashboard/             # Sidebar, header, metric cards, reports, insights & comparison charts
 │   │   │   └── ui/                    # Reusable shadcn/ui primitives
-│   │   ├── lib/                       # Backend API clients (api.ts, chat-api.ts, dashboard-api.ts)
+│   │   ├── lib/                       # API clients (api.ts, chat-api.ts, comparison-api.ts, dashboard-api.ts)
 │   │   └── proxy.ts                   # Clerk middleware protecting /dashboard routes
 │   └── package.json                   # Next.js 16, React 19, Tailwind CSS v4, Clerk
 ├── docs/
