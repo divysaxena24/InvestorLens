@@ -85,9 +85,10 @@ flowchart LR
 - **Evidence-Grounded Financial Chat (RAG)**: Scope-guarded financial Q&A (`app/llm/` + `chat_service.py`) powered by Groq (`openai/gpt-oss-20b`), formatting retrieved chunks as `[Sn]` sources and verifying every citation before returning or persisting answers.
 - **Deterministic Company Identity & KPI Extraction**: Extracts explicit company identity labels (`company_extractor.py`) and structured financial KPIs (`kpi_extractor.py`) with fiscal period, reporting basis, currency, unit, and source page provenance.
 - **Deterministic Financial Analysis Engine & History**: Computes standard financial ratios, year-over-year (YoY) growth, and anomaly flags (`financial_engine.py`) with persisted `analysis_runs` snapshots (`analysis_history_service.py`).
-- **Authenticated Document, KPI & Chat APIs**: FastAPI `/api/v1/documents`, `/api/v1/documents/{id}/kpis|analysis|analysis-runs`, and `/api/v1/chat` endpoints protected by Clerk JWT verification (JWKS), per-user ownership enforcement, 25 MB PDF signature validation, and thread-safe background processing.
+- **Basis-Segregated Company Comparison**: Compares 2–4 processed reports via `POST /api/v1/comparison` and `/dashboard/companies` with Consolidated vs. Standalone segregation, fiscal-year filtering, Recharts bar/YoY growth charts, and full calculation provenance.
+- **Authenticated APIs & Redis Rate Limiting**: FastAPI `/api/v1/documents`, `/api/v1/comparison`, `/api/v1/documents/{id}/kpis|analysis|analysis-runs`, and `/api/v1/chat` endpoints protected by Clerk RS256 JWT verification, per-user ownership checks, and Redis Lua-scripted rate limiting.
 - **PostgreSQL Persistence**: SQLAlchemy 2.x data models for `users`, `documents`, `financial_kpis`, `analysis_runs`, `conversations`, and `messages` (including JSONB citation storage).
-- **Next.js Web Application & Clerk Auth**: Next.js 16 App Router workspace with Tailwind CSS v4, shadcn/ui components, Clerk sign-in/sign-up flows, route protection middleware (`src/proxy.ts`), and live `/dashboard`, `/dashboard/reports`, and `/dashboard/chat` pages.
+- **Next.js 16 Workspace & Clerk Auth**: High-signal Linear/Stripe-inspired dashboard with `tabular-nums` financial tables, `/dashboard`, `/dashboard/reports`, `/dashboard/companies`, and `/dashboard/chat` (collapsible `[Sn]` source chips and Markdown formatting).
 
 ---
 
