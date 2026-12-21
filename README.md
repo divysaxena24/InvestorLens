@@ -236,7 +236,7 @@ All `/api/v1/*` endpoints require a Clerk `Bearer` JWT, enforce per-user resourc
 - **Selective OCR Validation**: PDF Page 307 (Printed Page 305, Standalone Financial Statements Note 25) validated against rendered high-res image; all 10 financial ratios verified with OCR recovering glyph-corrupted values without overwriting native output.
 - **Chunking**: Generated **532 chunks** strictly bounded by `max_chars=3200` (min: 9, max: 3,200). Complex layout tables (e.g., Pages 66-67 AGM notices) safely unpacked with zero size violations.
 - **Dense Embeddings**: Generated **532 normalized 384-dimensional vectors** (100% finite, unit L2 norm, unique chunk IDs) stored compactly in `tcs_annual_report_2025_vectors.npz` (732 KB) and `tcs_annual_report_2025_chunks.json`.
-- **Automated Test Suite**: 231 tests across 22 test modules in `backend/tests/` covering health endpoints, PDF extraction, metadata offsets, quality checks, chunking edge cases, embedding validation, company identity & KPI extraction, deterministic financial engine & analysis history, document processor locking/error handling, Qdrant ingestion/retrieval, LLM scope/citation verification, and authenticated document, KPI & chat API routes.
+- **Automated Test Suite**: 25 test modules in `backend/tests/` covering health endpoints, PDF extraction, metadata offsets, quality checks, chunking edge cases, embedding validation, company identity & KPI extraction, deterministic financial engine & analysis history, company comparison, document processor locking/error handling, Qdrant ingestion/retrieval, LLM scope/citation verification, RAG evaluation, Redis rate limiting, and authenticated document, KPI, comparison & chat API routes.
 
 ---
 
@@ -249,7 +249,7 @@ All `/api/v1/*` endpoints require a Clerk `Bearer` JWT, enforce per-user resourc
 - Clerk application keys and Groq API key
 
 ### 1. Environment Configuration
-Copy `.env.example` to `.env` (and configure `backend/.env` and `frontend/.env.local` as needed) with your PostgreSQL, Qdrant, Groq, and Clerk credentials (`POSTGRES_PASSWORD`, `DATABASE_URL`, `QDRANT_URL`, `GROQ_API_KEY`, `CLERK_ISSUER`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`).
+Copy `.env.example` to `.env` (and configure `backend/.env` and `frontend/.env.local` as needed) with your PostgreSQL, Qdrant, Redis, Groq, and Clerk credentials (`POSTGRES_PASSWORD`, `DATABASE_URL`, `QDRANT_URL`, `REDIS_URL`, `GROQ_API_KEY`, `CLERK_ISSUER`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`).
 
 ### 2. Start Infrastructure Services
 ```bash
