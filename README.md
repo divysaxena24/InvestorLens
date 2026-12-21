@@ -96,15 +96,15 @@ flowchart LR
 
 | Component | Technology | Status / Description |
 | :--- | :--- | :--- |
-| **Backend API** | Python 3.12, FastAPI, Uvicorn | Async REST API with CORS, `/api/v1/documents`, `/kpis`, `/analysis` & `/chat` |
-| **Authentication** | Clerk (`@clerk/nextjs`, `PyJWT[crypto]`) | Frontend auth UI/middleware + backend JWKS JWT verification & user sync |
+| **Backend API** | Python 3.12, FastAPI, Uvicorn | Async REST API with CORS, `/documents`, `/kpis`, `/analysis`, `/comparison` & `/chat` |
+| **Authentication & Security** | Clerk (`@clerk/nextjs`, `PyJWT[crypto]`), Redis | Frontend auth middleware, JWKS JWT verification, ownership checks & Lua rate limiting |
 | **PDF Extraction & OCR** | PyMuPDF (`pymupdf4llm`), RapidOCR ONNX | Native Markdown extraction (`use_ocr=False`) & targeted fallback OCR |
 | **Chunking & Embeddings** | Custom `SemanticChunker`, `sentence-transformers` | Structure-aware chunking & `all-MiniLM-L6-v2` (384-dim) vectors |
-| **Financial Engine** | `company_extractor`, `kpi_extractor`, `financial_engine` | Deterministic identity, KPI extraction, ratios, YoY growth & anomalies |
+| **Financial & Comparison Engine** | `company_extractor`, `kpi_extractor`, `financial_engine`, `comparison_service` | Deterministic identity, P&L/Balance Sheet KPIs, ratios, YoY growth & basis-segregated comparison |
 | **Vector Storage** | Qdrant (`qdrant-client`) | `investorlens_chunks` cosine collection, UUIDv5 upserts & filtered search |
 | **LLM Reasoning & RAG** | Groq SDK (`openai/gpt-oss-20b`), Custom Citation Verifier | Scope guard, `[Sn]` evidence retrieval & citation verification |
 | **Relational Storage** | PostgreSQL 17, SQLAlchemy 2, Psycopg 3 | Users, documents, financial KPIs, analysis runs, conversations & messages |
-| **Frontend** | Next.js 16.4, React 19, TypeScript, Tailwind CSS v4, shadcn/ui | Landing page, auth routes, dashboard, reports upload & AI chat UI |
+| **Frontend** | Next.js 16.4, React 19, TypeScript, Tailwind CSS v4, Recharts, shadcn/ui | Landing page, auth routes, overview, reports upload, company comparison & RAG chat UI |
 | **Infrastructure** | Docker Compose | Local `qdrant/qdrant` and `postgres:17-alpine` services |
 | **Financial & Hybrid Modules** | `analyst/`, `financial/`, `retrieval/` | Planned / in-progress extension scaffolds |
 
