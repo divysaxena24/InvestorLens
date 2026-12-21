@@ -203,7 +203,7 @@ InvestorLens/
 
 ## API Endpoints
 
-All `/api/v1/*` endpoints require a Clerk `Bearer` JWT and enforce per-user resource ownership.
+All `/api/v1/*` endpoints require a Clerk `Bearer` JWT, enforce per-user resource ownership, and support Redis-backed per-user route rate limiting.
 
 - **Health & Status**
   - `GET /` — API metadata & running status
@@ -213,6 +213,8 @@ All `/api/v1/*` endpoints require a Clerk `Bearer` JWT and enforce per-user reso
   - `GET /api/v1/documents` — List documents owned by the authenticated user
   - `GET /api/v1/documents/{document_id}` — Retrieve metadata & processing status for an owned document
   - `DELETE /api/v1/documents/{document_id}` — Delete document record, uploaded PDF, and processed artifacts
+- **Company Comparison (`/api/v1/comparison`)**
+  - `POST /api/v1/comparison` — Compare 2–4 owned, `processed` reports by metric, fiscal year, and reporting basis (Consolidated vs. Standalone) with calculation provenance
 - **Financial KPIs & Analysis (`/api/v1/documents/{document_id}`)**
   - `GET /api/v1/documents/{document_id}/kpis` — Retrieve extracted structured financial KPIs for a processed document
   - `GET /api/v1/documents/{document_id}/analysis` — Compute deterministic financial ratios, YoY growth, and anomaly detections
