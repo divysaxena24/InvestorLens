@@ -38,11 +38,14 @@ backend/
 │   ├── api/routes/
 │   │   ├── documents.py       # /api/v1/documents (upload, list, get, delete)
 │   │   ├── chat.py            # /api/v1/chat (conversations & grounded messages)
+│   │   ├── comparison.py      # /api/v1/comparison (basis-segregated company comparison)
 │   │   └── financial_kpis.py  # /api/v1/documents/{id}/kpis, /analysis & /analysis-runs
 │   ├── core/
 │   │   ├── authorization.py   # Document & conversation ownership checks
-│   │   ├── config.py          # Pydantic settings (Clerk, Qdrant, Groq)
+│   │   ├── config.py          # Pydantic settings (Clerk, Qdrant, Groq, Redis)
 │   │   ├── deps.py            # Auth dependency & Clerk-to-DB user sync
+│   │   ├── rate_limiter.py    # Redis Lua-scripted per-user route rate limiter
+│   │   ├── redis.py           # Async Redis client & health check
 │   │   └── security.py        # Clerk RS256 JWKS JWT verification
 │   ├── db/
 │   │   └── database.py        # SQLAlchemy engine, SessionLocal, get_db
@@ -69,6 +72,7 @@ backend/
 │   ├── services/
 │   │   ├── analysis_history_service.py   # Persisted financial analysis run snapshots
 │   │   ├── chat_service.py               # End-to-end financial Q&A orchestration
+│   │   ├── comparison_service.py         # Basis-segregated multi-company comparison engine
 │   │   ├── document_processor.py         # Thread-safe background ingestion worker
 │   │   ├── file_storage.py               # PDF validation (25 MB limit, %PDF-) & UUID storage
 │   │   ├── financial_analysis_service.py # Document-level KPI aggregation & analysis
@@ -84,7 +88,7 @@ backend/
 │   └── processed/             # CLI extraction outputs, quality reports & embeddings
 ├── scripts/                   # Extraction, OCR, embedding, Qdrant & backfill scripts
 ├── storage/                   # Runtime uploaded PDFs & per-document processed artifacts
-├── tests/                     # Pytest suite (22 test modules)
+├── tests/                     # Pytest suite (25 test modules)
 └── pyproject.toml             # Python 3.12 dependencies managed with uv
 ```
 
