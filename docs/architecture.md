@@ -7,15 +7,15 @@ InvestorLens 2.0 is a full-stack financial document intelligence and Retrieval-A
 ## High-Level System Overview
 
 ```text
-Next.js 16 Frontend (Clerk Auth + Dashboard, Reports & AI Chat UI)
+Next.js 16 Frontend (Clerk Auth + Dashboard, Reports, Comparison & RAG Chat UI)
         │  Bearer JWT (Clerk RS256) + CORS
         ▼
-FastAPI Backend (/api/v1/documents, /api/v1/chat, /api/v1/documents/*/kpis|analysis)
-        ├── Auth & Ownership: Clerk JWKS verification (app/core/security.py, deps.py, authorization.py)
+FastAPI Backend (/api/v1/documents, /api/v1/comparison, /api/v1/chat)
+        ├── Auth & Security: Clerk JWKS verification & Redis Lua rate limiter (app/core/)
         ├── Relational DB: PostgreSQL 17 + SQLAlchemy 2 (users, documents, financial_kpis, analysis_runs, conversations, messages)
         ├── File Storage: Local UUID-keyed PDF uploads & processed artifacts (backend/storage/)
         ├── Vector Store: Qdrant (investorlens_chunks, 384-dim cosine similarity)
-        ├── Financial Engine: Deterministic ratio, YoY growth & anomaly analysis (app/services/financial_engine.py)
+        ├── Financial & Comparison Engine: Ratios, YoY growth, anomalies & basis-segregated comparison (app/services/)
         └── LLM Inference: Groq API (openai/gpt-oss-20b default)
 ```
 
