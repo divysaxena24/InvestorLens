@@ -58,6 +58,22 @@ flowchart LR
 
 ---
 
+## End-to-End Workflow
+
+1. **Authentication & Rate Limiting**
+   - Clerk handles sign-in/sign-up on the frontend (`src/proxy.ts` protects `/dashboard/*`).
+   - Every `/api/v1/*` request verifies the Clerk RS256 Bearer JWT against Clerk's JWKS endpoint, syncs the user in PostgreSQL, enforces per-user resource ownership, and applies Redis Lua-scripted rate limiting (`app/core/rate_limiter.py`).
+2. **PDF Upload & Asynchronous Ingestion**
+   - `POST /api/v1/documents/upload` validates `.pdf` extension, `application/pdf` MIME type, `%PDF-` magic bytes, and the 25 MB size cap, storing a UUID-keyed file and queuing `process_document` under a per-document `RLock`.
+   - The background worker extracts pages natively (`pymupdf4llm`, `use_ocr=False`), resolves printed page numbers & section headers, runs per-page quality checks, chunks content (`max_chars=3200`), generates & validates 384-dim `all-MiniLM-L6-v2` embeddings, persists `.npz`/`.json` artifacts, upserts deterministic UUIDv5 points to Qdrant, extracts company identity & structured P&L/Balance Sheet KPIs into PostgreSQL, and marks the document `processed`.
+3. **Deterministic Financial Analysis & Basis-Segregated Comparison**
+   - `GET /api/v1/documents/{id}/analysis` and `POST /api/v1/documents/{id}/analysis-runs` compute and snapshot standard financial ratios, YoY growth, and anomaly warnings while rejecting unverified (`review_required`) or incompatible inputs.
+   - `POST /api/v1/comparison` and `/dashboard/companies` compare 2–4 processed reports across **Consolidated** and **Standalone** bases without ever mixing reporting bases, currencies, or units, rendering Recharts bar and YoY growth charts alongside full PDF/printed-page provenance.
+4. **Evidence-Grounded RAG Chat**
+   - `POST /api/v1/chat/conversations/{id}/messages` screens questions via the conservative scope guard (`app/llm/scope.py`), runs ownership-filtered Qdrant vector search, prompts Groq (`openai/gpt-oss-20b`), and verifies every `[Sn]` citation against retrieved sources before persisting the response and JSONB citations.
+
+---
+
 ## Key Features
 
 - **Validated PDF Ingestion**: High-fidelity native PDF extraction via `pymupdf4llm` (`use_ocr=False` in native mode to prevent unexpected OCR fallbacks) combined with selective OCR using `rapidocr-onnxruntime` for corrupted glyphs and font CMaps.
