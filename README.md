@@ -43,6 +43,21 @@ flowchart TD
 
 ---
 
+## User Flow
+
+```mermaid
+flowchart LR
+    A["Landing Page (/)"] -->|"Sign In / Sign Up (Clerk)"| B["Dashboard Overview (/dashboard)"]
+    B -->|"Upload PDF (<= 25 MB)"| C["Reports (/dashboard/reports)"]
+    C -->|"POST /documents/upload"| D["Background Processing"]
+    D -->|"Status: processed"| E["Explore & Analyze"]
+    E --> F["Overview: KPIs, Ratios & Anomalies"]
+    E --> G["Companies (/dashboard/companies): Basis-Segregated Comparison & Charts"]
+    E --> H["Chat (/dashboard/chat): Evidence-Grounded Q&A + Collapsible Sources"]
+```
+
+---
+
 ## Key Features
 
 - **Validated PDF Ingestion**: High-fidelity native PDF extraction via `pymupdf4llm` (`use_ocr=False` in native mode to prevent unexpected OCR fallbacks) combined with selective OCR using `rapidocr-onnxruntime` for corrupted glyphs and font CMaps.
