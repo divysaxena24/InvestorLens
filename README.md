@@ -2,7 +2,44 @@
 
 > Enterprise-grade AI-powered financial intelligence & annual report analysis engine.
 
-InvestorLens 2.0 transforms long, complex corporate financial documents (e.g., 300+ page integrated annual reports) into structured, verifiable financial intelligence using deterministic extraction quality checks, structure-aware semantic chunking, dense vector embeddings, and a full-stack authenticated research workspace.
+InvestorLens 2.0 transforms long, complex corporate financial documents (e.g., 300+ page integrated annual reports) into structured, verifiable financial intelligence using deterministic extraction quality checks, structure-aware semantic chunking, dense vector embeddings, deterministic financial ratio/comparison engines, and citation-verified Retrieval-Augmented Generation (RAG).
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    User["Analyst / Browser"] -->|"HTTPS + Clerk Session"| NextJS["Next.js 16 App Router (TypeScript + Tailwind v4 + Recharts)"]
+    NextJS -->|"Middleware Auth (src/proxy.ts)"| Clerk["Clerk Auth & JWKS"]
+    NextJS -->|"Bearer JWT + REST API"| FastAPI["FastAPI Backend (/api/v1)"]
+
+    subgraph Core["Backend Core & Security"]
+        FastAPI --> Auth["RS256 JWKS Verify & User Sync"]
+        FastAPI --> RateLimit["Redis Lua Rate Limiter"]
+        RateLimit <--> Redis[("Redis")]
+    end
+
+    subgraph Ingestion["Async Document Ingestion Worker"]
+        FastAPI -->|"BackgroundTasks + RLock"| Extractor["PDFExtractionPipeline (pymupdf4llm use_ocr=False + RapidOCR)"]
+        Extractor --> Chunker["SemanticChunker (max 3200 chars)"]
+        Chunker --> Embedder["EmbeddingGenerator (all-MiniLM-L6-v2, 384d)"]
+        Extractor --> IdentityKPI["Company & KPI Extractors"]
+    end
+
+    subgraph Intelligence["Financial & RAG Services"]
+        FinEngine["Deterministic Financial Engine & Comparison"]
+        RAG["Scope Guard + Qdrant Retrieval + Groq LLM + Citation Verifier"]
+    end
+
+    Auth --> Postgres[("PostgreSQL 17 (Users, Docs, KPIs, Runs, Chats)")]
+    IdentityKPI --> Postgres
+    Embedder --> Qdrant[("Qdrant Vector DB (investorlens_chunks)")]
+    Embedder --> Storage[("Local Storage (PDFs, .npz, .json, .md)")]
+    FinEngine <--> Postgres
+    RAG <--> Qdrant
+    RAG <--> Groq["Groq LLM API (openai/gpt-oss-20b)"]
+```
 
 ---
 
