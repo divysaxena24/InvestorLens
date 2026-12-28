@@ -9,14 +9,6 @@ services:
       - qdrant_storage:/qdrant/storage
     restart: unless-stopped
 
-  redis:
-    image: redis:7-alpine
-    container_name: investorlens-redis
-    command: redis-server --appendonly yes
-    volumes:
-      - redis_storage:/data
-    restart: unless-stopped
-
   backend:
     build:
       context: ./backend
@@ -26,7 +18,8 @@ services:
       - ./backend/.env
     environment:
       QDRANT_URL: http://qdrant:6333
-      REDIS_URL: redis://redis:6379/0
+      UPSTASH_REDIS_URL: ${UPSTASH_REDIS_URL:-}
+      UPSTASH_REDIS_TOKEN: ${UPSTASH_REDIS_TOKEN:-}
     ports:
       - "127.0.0.1:8001:8000"
     volumes:
@@ -34,7 +27,6 @@ services:
       - huggingface_cache:/home/appuser/.cache/huggingface
     depends_on:
       - qdrant
-      - redis
     restart: unless-stopped
 
   frontend:
@@ -59,6 +51,5 @@ services:
 
 volumes:
   qdrant_storage:
-  redis_storage:
   backend_storage:
   huggingface_cache:
