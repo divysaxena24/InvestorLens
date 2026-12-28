@@ -4,7 +4,7 @@ from redis.exceptions import RedisError
 from app.core.config import settings
 
 redis_client = Redis.from_url(
-    settings.REDIS_URL,
+    settings.effective_redis_url,
     encoding="utf-8",
     decode_responses=True,
     socket_connect_timeout=5,
