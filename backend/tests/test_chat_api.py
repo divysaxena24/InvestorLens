@@ -1,13 +1,25 @@
 """Integration tests for InvestorLens chat API."""
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 from uuid import uuid4
+
+import pytest
 
 from app.models.conversation import Conversation
 from app.models.document import Document
 from app.models.message import Message
 
 BASE_URL = "/api/v1/chat"
+
+
+@pytest.fixture(autouse=True)
+def mock_rate_limiter_redis(monkeypatch):
+    """Allow chat API tests to run without a live Redis server."""
+    monkeypatch.setattr(
+        "app.core.rate_limiter.redis_client.eval",
+        AsyncMock(return_value=1),
+    )
 
 
 def create_document(db_session, user_id, document_status="processed"):
