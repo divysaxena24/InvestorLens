@@ -18,8 +18,6 @@ services:
       - ./backend/.env
     environment:
       QDRANT_URL: http://qdrant:6333
-      UPSTASH_REDIS_URL: ${UPSTASH_REDIS_URL:-}
-      UPSTASH_REDIS_TOKEN: ${UPSTASH_REDIS_TOKEN:-}
     ports:
       - "127.0.0.1:8001:8000"
     volumes:
